@@ -1,0 +1,5 @@
+module Island
+Island 1.0 Island.qml
+IslandExpanded 1.0 IslandExpanded.qml
+SpectrumBars 1.0 SpectrumBars.qml
+Toast 1.0 Toast.qml

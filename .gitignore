@@ -5,3 +5,6 @@ __pycache__/
 .coverage
 dist/
 .zsh_history
+
+# local tooling / attachments
+.cloud-attachments/

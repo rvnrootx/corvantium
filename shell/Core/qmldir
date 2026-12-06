@@ -1,0 +1,5 @@
+module Core
+singleton Theme 1.0 Theme.qml
+singleton Motion 1.0 Motion.qml
+singleton Glyphs 1.0 Glyphs.qml
+singleton Fmt 1.0 Fmt.qml

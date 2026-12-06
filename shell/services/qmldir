@@ -1,0 +1,12 @@
+module Services
+singleton Ui 1.0 Ui.qml
+singleton Media 1.0 Media.qml
+singleton Audio 1.0 Audio.qml
+singleton Net 1.0 Net.qml
+singleton Power 1.0 Power.qml
+singleton Stats 1.0 Stats.qml
+singleton Notify 1.0 Notify.qml
+singleton Apps 1.0 Apps.qml
+singleton Spectrum 1.0 Spectrum.qml
+singleton Wallpaper 1.0 Wallpaper.qml
+singleton Windows 1.0 Windows.qml

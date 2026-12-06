@@ -1,0 +1,5 @@
+module Panels
+ControlCenter 1.0 ControlCenter.qml
+NotificationCenter 1.0 NotificationCenter.qml
+Launcher 1.0 Launcher.qml
+SettingsApp 1.0 SettingsApp.qml

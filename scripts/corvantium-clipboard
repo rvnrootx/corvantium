@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Corvantium clipboard history entry point. All behaviour lives in
+# shell/services/clipboard.py so it can be unit tested.
+set -euo pipefail
+
+script_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+config_root="${CORVANTIUM_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/corvantium}"
+service="$config_root/shell/services/clipboard.py"
+
+if [[ ! -f "$service" ]]; then
+    service="$script_root/../shell/services/clipboard.py"
+fi
+if [[ ! -f "$service" ]]; then
+    printf '{"ok":false,"error":"clipboard service is missing: %s"}\n' "$service" >&2
+    exit 1
+fi
+
+exec python3 "$service" "$@"

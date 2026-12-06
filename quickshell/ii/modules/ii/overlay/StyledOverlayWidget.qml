@@ -32,7 +32,7 @@ AbstractOverlayWidget {
     readonly property string materialSymbol: modelData.materialSymbol ?? "widgets"
     property string title: identifier.replace(/([A-Z])/g, " $1").replace(/^./, function(str){ return str.toUpperCase(); })
     property var persistentStateEntry: Persistent.states.overlay[identifier]
-    property real radius: Appearance.rounding.windowRounding
+    property real radius: Appearance.rounding.large
     property real minimumWidth: contentItem.implicitWidth
     property real minimumHeight: contentItem.implicitHeight
     property real resizeMargin: 8
@@ -199,10 +199,27 @@ AbstractOverlayWidget {
             fill: parent
             margins: root.resizeMargin
         }
-        color: ColorUtils.transparentize(Appearance.colors.colLayer1Base, (root.fancyBorders && GlobalStates.overlayOpen) ? 0 : 1)
+        color: "transparent"
         radius: root.radius
-        border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, GlobalStates.overlayOpen ? 0 : 1)
         border.width: 1
+        border.color: ColorUtils.transparentize(
+            root.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant,
+            (root.fancyBorders && GlobalStates.overlayOpen) ? (root.containsMouse ? 0.4 : 0.65) : 1
+        )
+        Behavior on border.color {
+            animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+        }
+        gradient: Gradient {
+            orientation: Gradient.Vertical
+            GradientStop {
+                position: 0.0
+                color: root.fancyBorders ? Appearance.colors.colLayer1Base : "transparent"
+            }
+            GradientStop {
+                position: 1.0
+                color: root.fancyBorders ? Appearance.colors.colLayer0Base : "transparent"
+            }
+        }
 
         layer.enabled: GlobalStates.overlayOpen
         layer.effect: OpacityMask {
@@ -226,7 +243,11 @@ AbstractOverlayWidget {
                 Layout.fillWidth: true
                 implicitWidth: titleBarRow.implicitWidth + root.padding * 2
                 implicitHeight: titleBarRow.implicitHeight + root.padding * 2
-                color: root.fancyBorders ? "transparent" : Appearance.colors.colLayer1Base
+                color: root.fancyBorders ? "transparent" : ColorUtils.transparentize(Appearance.colors.colLayer0Base, 0.2)
+                radius: root.radius
+                Behavior on opacity {
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+                }
                 // border.color: Appearance.colors.colOutlineVariant
                 // border.width: 1
                 
@@ -236,19 +257,29 @@ AbstractOverlayWidget {
                         fill: parent
                         margins: root.padding
                     }
-                    spacing: 2
+                    spacing: 8
 
-                    MaterialSymbol {
-                        text: root.materialSymbol
-                        Layout.leftMargin: 6
-                        iconSize: 20
+                    Rectangle {
                         Layout.alignment: Qt.AlignVCenter
-                        Layout.rightMargin: 4
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        radius: Appearance.rounding.verysmall
+                        color: root.fancyBorders ? Appearance.colors.colPrimaryContainer : ColorUtils.transparentize(Appearance.colors.colLayer1Base, 0.2)
+
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: root.materialSymbol
+                            iconSize: 17
+                            color: root.fancyBorders ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurface
+                        }
                     }
                     
                     StyledText {
                         Layout.fillWidth: true
                         text: root.title
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: 500
+                        font.letterSpacing: 0.3
                         elide: Text.ElideRight
                     }
 
@@ -290,6 +321,16 @@ AbstractOverlayWidget {
                 }
             }
 
+            // Hairline under the title, instead of a full titlebar background
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.leftMargin: root.padding + 2
+                Layout.rightMargin: root.padding + 2
+                Layout.preferredHeight: 1
+                visible: root.fancyBorders
+                color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.7)
+            }
+
             // Content
             Item {
                 id: contentContainer
@@ -320,13 +361,13 @@ AbstractOverlayWidget {
 
         contentItem: Item {
             anchors.centerIn: parent
-            implicitWidth: 30
-            implicitHeight: 30
+            implicitWidth: 26
+            implicitHeight: 26
 
             MaterialSymbol {
                 id: iconWidget
                 anchors.centerIn: parent
-                iconSize: 20
+                iconSize: 18
                 text: titlebarButton.materialSymbol
                 fill: titlebarButton.toggled
                 color: titlebarButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurface

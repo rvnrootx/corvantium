@@ -4,10 +4,29 @@
   "time_format": "24h",
   "weather_refresh_minutes": 30,
   "show_weather": true,
+  "island_enabled": true,
+  "dock_enabled": true,
+  "dock_autohide": true,
+  "dock_pins": [
+    "kitty",
+    "org.kde.dolphin",
+    "firefox"
+  ],
+  "reduced_motion": false,
+  "reduce_transparency": false,
   "applications": {
     "launcher": "",
     "terminal": "",
     "file_manager": "",
     "browser": ""
+  },
+  "clipboard": {
+    "enabled": true,
+    "capture_images": true,
+    "filter_secrets": true,
+    "max_text_kb": 512,
+    "list_limit": 300,
+    "paste_shortcut": "auto",
+    "paste_backend": "auto"
   }
 }
