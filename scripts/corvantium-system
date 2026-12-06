@@ -1,0 +1,299 @@
+#!/usr/bin/env bash
+# Corvantium hardware and session helper.
+#
+# The shell never guesses hardware state: this script reports what the machine
+# can actually do, and every mutation is a no-op with a clear exit code when the
+# backend is missing.
+set -uo pipefail
+
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/corvantium"
+nightlight_file="$state_dir/nightlight"
+palette_file="$state_dir/palette.json"
+wallpaper_file="$state_dir/wallpaper"
+mkdir -p -- "$state_dir"
+
+json_error() {
+    printf '{"ok":false,"error":"%s"}\n' "$1"
+}
+
+brightness_json() {
+    if ! command -v brightnessctl >/dev/null 2>&1; then
+        printf '{"supported":false}'
+        return
+    fi
+    local max current
+    max="$(brightnessctl --class=backlight --machine-readable max 2>/dev/null || true)"
+    current="$(brightnessctl --class=backlight --machine-readable get 2>/dev/null || true)"
+    if [[ -z "$max" || -z "$current" || "$max" -le 0 ]] 2>/dev/null; then
+        printf '{"supported":false}'
+        return
+    fi
+    printf '{"supported":true,"max":%s,"current":%s}' "$max" "$current"
+}
+
+nightlight_supported() {
+    command -v hyprctl >/dev/null 2>&1 || return 1
+    hyprctl hyprsunset profile >/dev/null 2>&1
+}
+
+nightlight_json() {
+    local enabled=false temperature=3500
+    if [[ -r "$nightlight_file" ]]; then
+        # shellcheck disable=SC1090
+        source "$nightlight_file" 2>/dev/null || true
+        temperature="${CORVANTIUM_NIGHTLIGHT_TEMP:-3500}"
+        enabled="${CORVANTIUM_NIGHTLIGHT_ENABLED:-false}"
+    fi
+    if nightlight_supported; then
+        printf '{"supported":true,"enabled":%s,"temperature":%s}' "$enabled" "$temperature"
+    else
+        printf '{"supported":false,"enabled":false,"temperature":%s}' "$temperature"
+    fi
+}
+
+power_json() {
+    if ! command -v powerprofilesctl >/dev/null 2>&1; then
+        printf '{"supported":false,"profile":"","profiles":[]}'
+        return
+    fi
+    local profile available=()
+    profile="$(powerprofilesctl get 2>/dev/null || true)"
+    local listing
+    listing="$(powerprofilesctl list 2>/dev/null || true)"
+    for candidate in power-saver balanced performance; do
+        if [[ "$listing" == *"$candidate"* ]]; then
+            available+=("\"$candidate\"")
+        fi
+    done
+    printf '{"supported":true,"profile":"%s","profiles":[%s]}' \
+        "$profile" "$(IFS=,; echo "${available[*]:-}")"
+}
+
+status_json() {
+    printf '{"brightness":%s,"nightlight":%s,"power":%s}\n' \
+        "$(brightness_json)" "$(nightlight_json)" "$(power_json)"
+}
+
+set_brightness() {
+    local percent="${1:-}"
+    [[ "$percent" =~ ^[0-9]+$ ]] || { json_error "brightness needs a percentage"; exit 2; }
+    command -v brightnessctl >/dev/null 2>&1 || { json_error "brightnessctl missing"; exit 3; }
+    brightnessctl --class=backlight set "${percent}%" >/dev/null 2>&1 || {
+        json_error "no backlight"; exit 4
+    }
+    printf '{"ok":true,"percent":%s}\n' "$percent"
+}
+
+set_nightlight() {
+    local mode="${1:-}"
+    case "$mode" in
+        on)
+            nightlight_supported || { json_error "hyprsunset unavailable"; exit 3; }
+            local temperature=3500
+            [[ -r "$nightlight_file" ]] && source "$nightlight_file" 2>/dev/null || true
+            temperature="${CORVANTIUM_NIGHTLIGHT_TEMP:-3500}"
+            hyprctl hyprsunset temperature "$temperature" >/dev/null 2>&1 || {
+                json_error "hyprsunset refused the request"; exit 4
+            }
+            printf 'CORVANTIUM_NIGHTLIGHT_ENABLED=true\nCORVANTIUM_NIGHTLIGHT_TEMP=%s\n' "$temperature" > "$nightlight_file"
+            printf '{"ok":true,"enabled":true,"temperature":%s}\n' "$temperature"
+            ;;
+        off)
+            nightlight_supported || { json_error "hyprsunset unavailable"; exit 3; }
+            hyprctl hyprsunset identity >/dev/null 2>&1 || true
+            printf 'CORVANTIUM_NIGHTLIGHT_ENABLED=false\nCORVANTIUM_NIGHTLIGHT_TEMP=%s\n' \
+                "$(sed -n 's/^CORVANTIUM_NIGHTLIGHT_TEMP=//p' "$nightlight_file" 2>/dev/null || echo 3500)" \
+                > "$nightlight_file"
+            printf '{"ok":true,"enabled":false}\n'
+            ;;
+        *)
+            json_error "nightlight needs on or off"; exit 2
+            ;;
+    esac
+}
+
+set_power_profile() {
+    local profile="${1:-}"
+    [[ "$profile" =~ ^(power-saver|balanced|performance)$ ]] || {
+        json_error "unknown power profile"; exit 2
+    }
+    command -v powerprofilesctl >/dev/null 2>&1 || { json_error "power-profiles-daemon missing"; exit 3; }
+    powerprofilesctl set "$profile" >/dev/null 2>&1 || { json_error "profile rejected"; exit 4; }
+    printf '{"ok":true,"profile":"%s"}\n' "$profile"
+}
+
+set_wallpaper() {
+    local image="${1:-}"
+    [[ -f "$image" ]] || { json_error "wallpaper not found"; exit 2; }
+    # The Corvantium desktop surface draws the wallpaper itself, so no external
+    # daemon has to be running. Palette sampling also updates the accent pair.
+    printf '%s\n' "$image" > "$wallpaper_file"
+    refresh_palette "$image" >/dev/null 2>&1 || true
+    python3 -c 'import json,sys; print(json.dumps({"ok": True, "wallpaper": sys.argv[1]}))' "$image"
+}
+
+current_wallpaper() {
+    if [[ -r "$wallpaper_file" ]]; then
+        cat "$wallpaper_file"
+        return 0
+    fi
+    if command -v hyprctl >/dev/null 2>&1; then
+        local loaded
+        loaded="$(hyprctl hyprpaper listactive 2>/dev/null | head -n 1 | sed 's/.* = //')"
+        [[ -n "$loaded" ]] && { printf '%s\n' "$loaded"; return 0; }
+    fi
+    printf '\n'
+}
+
+refresh_palette() {
+    local wall="${1:-}"
+    [[ -n "$wall" ]] || wall="$(current_wallpaper)"
+    if [[ -z "$wall" || ! -f "$wall" ]]; then
+        # Persist the built-in accent pair so the shell always has a palette to
+        # read; the empty wallpaper field records that nothing was sampled.
+        printf '{"wallpaper":"","accent":"#ff7a4d","alt":"#6fe7c4"}\n' > "$palette_file"
+        json_error "no wallpaper to sample"
+        exit 3
+    fi
+    local converter=""
+    if command -v magick >/dev/null 2>&1; then converter="magick"; fi
+    if [[ -z "$converter" ]] && command -v convert >/dev/null 2>&1; then converter="convert"; fi
+    if [[ -z "$converter" ]]; then
+        json_error "ImageMagick not installed"
+        exit 3
+    fi
+    # The sampler is a heredoc, so it cannot also read the image from stdin;
+    # hand it the raw pixels through a file instead.
+    local rgb_file
+    rgb_file="$(mktemp)"
+    "$converter" "$wall" -resize 96x96! -depth 8 rgb:- > "$rgb_file" 2>/dev/null
+    python3 - "$palette_file" "$wall" "$rgb_file" <<'PY'
+import json
+import sys
+
+palette_path, wallpaper = sys.argv[1], sys.argv[2]
+with open(sys.argv[3], "rb") as handle:
+    raw = handle.read()
+
+def clamp(value, low=0.0, high=1.0):
+    return max(low, min(high, value))
+
+def rgb_to_hsl(r, g, b):
+    r, g, b = r / 255.0, g / 255.0, b / 255.0
+    high, low = max(r, g, b), min(r, g, b)
+    lightness = (high + low) / 2
+    if high == low:
+        return 0.0, 0.0, lightness
+    delta = high - low
+    saturation = delta / (2 - high - low) if lightness > 0.5 else delta / (high + low)
+    if high == r:
+        hue = ((g - b) / delta) % 6
+    elif high == g:
+        hue = (b - r) / delta + 2
+    else:
+        hue = (r - g) / delta + 4
+    return hue * 60.0, saturation, lightness
+
+def hsl_to_hex(hue, saturation, lightness):
+    saturation = clamp(saturation)
+    lightness = clamp(lightness)
+    c = (1 - abs(2 * lightness - 1)) * saturation
+    x = c * (1 - abs((hue / 60.0) % 2 - 1))
+    m = lightness - c / 2
+    if hue < 60:
+        r, g, b = c, x, 0
+    elif hue < 120:
+        r, g, b = x, c, 0
+    elif hue < 180:
+        r, g, b = 0, c, x
+    elif hue < 240:
+        r, g, b = 0, x, c
+    elif hue < 300:
+        r, g, b = x, 0, c
+    else:
+        r, g, b = c, 0, x
+    return "#%02x%02x%02x" % tuple(int(round((v + m) * 255)) for v in (r, g, b))
+
+buckets = {}
+stride = 3
+for i in range(0, len(raw) - 2, stride):
+    r, g, b = raw[i], raw[i + 1], raw[i + 2]
+    hue, saturation, lightness = rgb_to_hsl(r, g, b)
+    if lightness < 0.10 or lightness > 0.94:
+        continue
+    if saturation < 0.16:
+        continue
+    key = int(hue // 18)
+    entry = buckets.setdefault(key, [0, 0.0, 0.0, 0.0])
+    weight = 0.35 + saturation
+    entry[0] += 1
+    entry[1] += saturation * weight
+    entry[2] += lightness * weight
+    entry[3] += weight
+
+ranked = sorted(buckets.items(), key=lambda item: item[1][0] * (0.4 + item[1][1] / max(item[1][3], 1e-6)), reverse=True)
+
+fallback = ("#ff7a4d", "#6fe7c4")
+if not ranked:
+    accent, alt = fallback
+else:
+    first = ranked[0]
+    hue = first[0] * 18 + 9
+    sat = clamp(first[1][1] / max(first[1][3], 1e-6), 0.45, 0.82)
+    light = clamp(first[1][2] / max(first[1][3], 1e-6) + 0.18, 0.55, 0.72)
+    accent = hsl_to_hex(hue, sat, light)
+    alt_hue = (hue + 150) % 360
+    alt = hsl_to_hex(alt_hue, 0.55, 0.66)
+
+document = {"wallpaper": wallpaper, "accent": accent, "alt": alt}
+with open(palette_path, "w", encoding="utf-8") as handle:
+    json.dump(document, handle)
+print(json.dumps(document))
+PY
+    rm -f -- "$rgb_file"
+}
+
+session_action() {
+    case "${1:-}" in
+        lock)
+            loginctl lock-session
+            ;;
+        suspend)
+            loginctl lock-session
+            systemctl suspend
+            ;;
+        logout)
+            if command -v hyprshutdown >/dev/null 2>&1; then
+                exec hyprshutdown
+            fi
+            hyprctl dispatch exit
+            ;;
+        reboot)
+            systemctl reboot
+            ;;
+        poweroff)
+            systemctl poweroff
+            ;;
+        screenshot)
+            exec "$(dirname -- "${BASH_SOURCE[0]}")/corvantium-launch" screenshot
+            ;;
+        *)
+            json_error "unknown session action"
+            exit 2
+            ;;
+    esac
+}
+
+case "${1:-}" in
+    status) status_json ;;
+    brightness-set) shift; set_brightness "$@" ;;
+    nightlight) shift; set_nightlight "$@" ;;
+    power-profile) shift; set_power_profile "$@" ;;
+    wallpaper-set) shift; set_wallpaper "$@" ;;
+    palette) shift; refresh_palette "$@" ;;
+    lock|suspend|logout|reboot|poweroff|screenshot) session_action "$1" ;;
+    *)
+        printf 'usage: corvantium-system {status|brightness-set N|nightlight on|off|power-profile NAME|wallpaper-set PATH|palette [PATH]|lock|suspend|logout|reboot|poweroff|screenshot}\n' >&2
+        exit 2
+        ;;
+esac

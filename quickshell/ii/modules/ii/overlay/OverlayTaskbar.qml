@@ -12,19 +12,29 @@ import qs.modules.common.widgets.widgetCanvas
 Rectangle {
     id: root
 
-    property real padding: 8
+    property real padding: 7
 
     opacity: GlobalStates.overlayOpen ? 1 : 0
-    implicitWidth: contentRow.implicitWidth + (padding * 2)
-    implicitHeight: contentRow.implicitHeight + (padding * 2)
-    color: Appearance.m3colors.m3surfaceContainer
-    radius: Appearance.rounding.large
-    border.color: Appearance.colors.colOutlineVariant
-    border.width: 1
-
     Behavior on opacity {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
+    implicitWidth: contentRow.implicitWidth + (padding * 2)
+    implicitHeight: contentRow.implicitHeight + (padding * 2)
+    color: "transparent"
+    radius: height / 2
+    gradient: Gradient {
+        orientation: Gradient.Vertical
+        GradientStop {
+            position: 0.0
+            color: Appearance.colors.colLayer1Base
+        }
+        GradientStop {
+            position: 1.0
+            color: Appearance.colors.colLayer2Base
+        }
+    }
+    border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.6)
+    border.width: 1
 
     RowLayout {
         id: contentRow
@@ -32,10 +42,10 @@ Rectangle {
             fill: parent
             margins: root.padding
         }
-        spacing: 6
+        spacing: 4
 
         Row {
-            spacing: 4
+            spacing: 2
             Repeater {
                 model: ScriptModel {
                     values: OverlayContext.availableWidgets
@@ -60,15 +70,15 @@ Rectangle {
 
     component Separator: Rectangle {
         implicitWidth: 1
-        color: Appearance.colors.colOutlineVariant
+        color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.3)
         Layout.fillHeight: true
-        Layout.topMargin: 10
-        Layout.bottomMargin: 10
+        Layout.topMargin: 9
+        Layout.bottomMargin: 9
     }
 
     component TimeWidget: StyledText {
         Layout.alignment: Qt.AlignVCenter
-        Layout.leftMargin: 8
+        Layout.leftMargin: 6
         Layout.rightMargin: 6
 
         text: DateTime.time
@@ -76,16 +86,16 @@ Rectangle {
         font {
             family: Appearance.font.family.numbers
             variableAxes: Appearance.font.variableAxes.numbers
-            pixelSize: 22
+            pixelSize: 20
         }
     }
-    
+
     component BatteryWidget: Row {
         id: batteryWidget
         Layout.alignment: Qt.AlignVCenter
-        Layout.leftMargin: 6
+        Layout.leftMargin: 4
         Layout.rightMargin: 6
-        spacing: 2
+        spacing: 4
         property color colText: Battery.isLowAndNotCharging ? Appearance.colors.colError : Appearance.colors.colOnSurface
 
         MaterialSymbol {
@@ -94,10 +104,10 @@ Rectangle {
             fill: 1
             text: Battery.isCharging ? "bolt" : "battery_android_full"
             color: batteryWidget.colText
-            iconSize: 24
+            iconSize: 22
             animateChange: true
         }
-        
+
         StyledText {
             id: batteryText
             anchors.verticalCenter: parent.verticalCenter
@@ -106,7 +116,7 @@ Rectangle {
             font {
                 family: Appearance.font.family.numbers
                 variableAxes: Appearance.font.variableAxes.numbers
-                pixelSize: 18
+                pixelSize: 17
             }
         }
     }
@@ -127,24 +137,29 @@ Rectangle {
                 Persistent.states.overlay.open.push(identifier);
             }
         }
-        implicitWidth: implicitHeight
+        implicitWidth: 34
+        implicitHeight: 34
 
-        colBackgroundToggled: Appearance.colors.colSecondaryContainer
-        colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
-        colRippleToggled: Appearance.colors.colSecondaryContainerActive
+        colBackgroundToggled: Appearance.colors.colPrimaryContainer
+        colBackgroundToggledHover: Appearance.colors.colPrimaryContainerHover
+        colRippleToggled: Appearance.colors.colPrimaryContainerActive
 
-        buttonRadius: root.radius - (root.height - height) / 2
+        buttonRadius: Appearance.rounding.verysmall
 
         contentItem: Item {
-            anchors.centerIn: parent
-            implicitWidth: 32
-            implicitHeight: 32
+            implicitWidth: 34
+            implicitHeight: 34
+
             MaterialSymbol {
                 id: iconWidget
                 anchors.centerIn: parent
-                iconSize: 24
+                iconSize: 20
+                fill: widgetButton.toggled
                 text: widgetButton.materialSymbol
-                color: widgetButton.toggled ? Appearance.colors.colOnSecondaryContainer : Appearance.colors.colOnSurfaceVariant
+                color: widgetButton.toggled ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnSurfaceVariant
+                Behavior on color {
+                    animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+                }
             }
         }
     }

@@ -122,16 +122,36 @@ case "${1:-}" in
         notice 'Selected screen region copied to the clipboard.'
         ;;
     clipboard)
+        config_root="${CORVANTIUM_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/corvantium}"
+        # The Corvantium panel owns the clipboard UI; this command stays as a
+        # fallback for sessions where the shell IPC is not reachable.
+        if command -v qs >/dev/null 2>&1 && [[ -d "$config_root/shell" ]] \
+            && qs --path "$config_root/shell" ipc call corvantium toggleClipboard >/dev/null 2>&1; then
+            exit 0
+        fi
         command -v cliphist >/dev/null 2>&1 || { notice 'Clipboard history needs cliphist.'; exit 1; }
         command -v wl-copy >/dev/null 2>&1 || { notice 'Clipboard history needs wl-copy.'; exit 1; }
+        clipboard_helper="$config_root/scripts/corvantium-clipboard"
+        [[ -x "$clipboard_helper" ]] || clipboard_helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/corvantium-clipboard"
+        fuzzel_config="$config_root/launcher/clipboard.ini"
+        [[ -f "$fuzzel_config" ]] || fuzzel_config="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)/launcher/clipboard.ini"
         if command -v fuzzel >/dev/null 2>&1; then
-            selected="$(cliphist list | fuzzel --dmenu --prompt='Clipboard  ›  ')" || exit 0
+            if [[ -f "$fuzzel_config" ]]; then
+                selected="$(cliphist list | fuzzel --config "$fuzzel_config" --dmenu --prompt='Clipboard  ›  ')" || exit 0
+            else
+                selected="$(cliphist list | fuzzel --dmenu --prompt='Clipboard  ›  ')" || exit 0
+            fi
         elif command -v wofi >/dev/null 2>&1; then
             selected="$(cliphist list | wofi --dmenu --prompt='Clipboard history')" || exit 0
         else
             notice 'Clipboard history needs fuzzel or wofi.'; exit 1
         fi
-        [[ -n "$selected" ]] && printf '%s\n' "$selected" | cliphist decode | wl-copy
+        [[ -n "$selected" ]] || exit 0
+        # Reuse the helper so images keep their MIME type instead of becoming text.
+        if [[ -x "$clipboard_helper" ]]; then
+            exec "$clipboard_helper" copy "h:${selected%%$'\t'*}"
+        fi
+        printf '%s\n' "$selected" | cliphist decode | wl-copy
         ;;
     keybinds)
         if command -v fuzzel >/dev/null 2>&1; then
@@ -170,7 +190,17 @@ case "${1:-}" in
     wallpaper)
         picker="$(pick fuzzel rofi wofi || true)"
         [[ -n "$picker" ]] || { notice 'Install fuzzel, rofi, or wofi to choose a wallpaper.'; exit 1; }
-        candidates="$(find "$HOME/Pictures" "$HOME/Wallpapers" -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) 2>/dev/null | head -n 500)"
+        # Prefer the wallpaper folders, so a picker does not open on a pile of
+        # screenshots. Either directory may be absent; find exits non-zero then,
+        # which would abort under `set -e` before the picker ever starts.
+        candidates="$(find "$HOME/Pictures/wallpapers" "$HOME/Pictures/Wallpapers" "$HOME/Wallpapers" \
+            -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
+            2>/dev/null | head -n 500 || true)"
+        if [[ -z "$candidates" ]]; then
+            candidates="$(find "$HOME/Pictures" -maxdepth 1 -type f \
+                \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
+                2>/dev/null | head -n 500 || true)"
+        fi
         [[ -n "$candidates" ]] || { notice 'Add image files under Pictures or Wallpapers first.'; exit 1; }
         case "${picker##*/}" in
             fuzzel) selected="$(printf '%s\n' "$candidates" | "$picker" --dmenu --prompt='Wallpaper  ›  ')" ;;
@@ -178,11 +208,16 @@ case "${1:-}" in
             *) selected="$(printf '%s\n' "$candidates" | "$picker" --dmenu --prompt='Wallpaper')" ;;
         esac
         [[ -n "$selected" ]] || exit 0
-        if command -v swww >/dev/null 2>&1; then exec swww img "$selected" --transition-type none; fi
-        if command -v hyprpaper >/dev/null 2>&1; then
-            hyprctl hyprpaper preload "$selected" && hyprctl hyprpaper wallpaper ",$selected" && exit 0
+        config_root="${CORVANTIUM_CONFIG_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/corvantium}"
+        system_helper="$config_root/scripts/corvantium-system"
+        if [[ ! -x "$system_helper" ]]; then
+            system_helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)/scripts/corvantium-system"
         fi
-        notice 'Install and start swww or hyprpaper to apply a selected wallpaper.'
+        if [[ -x "$system_helper" ]] && "$system_helper" wallpaper-set "$selected" >/dev/null 2>&1; then
+            notice 'Wallpaper applied.'
+            exit 0
+        fi
+        notice 'Could not apply the selected wallpaper.'
         exit 1
         ;;
     bluetooth-settings)

@@ -1,0 +1,5 @@
+module Overlay
+Overview 1.0 Overview.qml
+WindowCard 1.0 WindowCard.qml
+Dock 1.0 Dock.qml
+Desktop 1.0 Desktop.qml

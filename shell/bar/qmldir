@@ -1,0 +1,4 @@
+module Bar
+TopBar 1.0 TopBar.qml
+WorkspaceCluster 1.0 WorkspaceCluster.qml
+StatusCluster 1.0 StatusCluster.qml

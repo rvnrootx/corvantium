@@ -1,0 +1,10 @@
+module Components
+Glyph 1.0 Glyph.qml
+Surface 1.0 Surface.qml
+Interactive 1.0 Interactive.qml
+Fader 1.0 Fader.qml
+Switch 1.0 Switch.qml
+Meter 1.0 Meter.qml
+FluidPanel 1.0 FluidPanel.qml
+GlassCard 1.0 GlassCard.qml
+SettingsSection 1.0 SettingsSection.qml

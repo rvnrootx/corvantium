@@ -41,27 +41,35 @@ session_template="$source_root/session/corvantium.desktop"
 
 sources=(
     hyprland/main.lua
-    shell/shell.qml
-    shell/components/FluidPanel.qml
-    shell/settings.json
-    shell/services/weather.py
-    shell/services/lyrics.py
-    scripts/corvantium-session
-    scripts/corvantium-launch
-    scripts/corvantium-hardware
+    hyprland/overrides.lua
+    launcher/clipboard.ini
+    launcher/fuzzel.ini
 )
 destinations=(
     "$config_root/hyprland/main.lua"
-    "$config_root/shell/shell.qml"
-    "$config_root/shell/components/FluidPanel.qml"
-    "$config_root/shell/settings.json"
-    "$config_root/shell/services/weather.py"
-    "$config_root/shell/services/lyrics.py"
-    "$config_root/scripts/corvantium-session"
-    "$config_root/scripts/corvantium-launch"
-    "$config_root/scripts/corvantium-hardware"
+    "$config_root/hyprland/overrides.lua"
+    "$config_root/launcher/clipboard.ini"
+    "$config_root/launcher/fuzzel.ini"
 )
-binaries=(corvantium-session corvantium-launch corvantium-hardware)
+
+# The shell is a QML module tree: every qmldir, surface, component, service and
+# asset ships together. Enumerate it instead of keeping a hand-written list that
+# silently drops new files. Local bytecode is never installed.
+while IFS= read -r -d '' file; do
+    rel="${file#"$source_root"/}"
+    sources+=("$rel")
+    destinations+=("$config_root/$rel")
+done < <(find "$source_root/shell" -type f ! -path '*/__pycache__/*' ! -name '*.pyc' -print0 | sort -z)
+
+# Every Corvantium command is reachable from keybindings, the shell, or both,
+# and they are installed together so none of them go missing.
+for command in "$source_root"/scripts/corvantium-*; do
+    [[ -f "$command" ]] || continue
+    sources+=("scripts/$(basename -- "$command")")
+    destinations+=("$config_root/scripts/$(basename -- "$command")")
+done
+
+binaries=(corvantium-session corvantium-launch corvantium-hardware corvantium-clipboard)
 
 confirm() {
     local prompt="$1" answer
@@ -114,7 +122,7 @@ preflight() {
         return 1
     fi
     printf 'Preflight passed: Hyprland %s, Quickshell %s, Python %s.\n' "$version" "$qs_version" "$(python3 --version 2>&1)"
-    for binary in wpctl playerctl brightnessctl v4l2-ctl fuzzel wofi; do
+    for binary in wpctl playerctl brightnessctl v4l2-ctl fuzzel wofi cliphist wl-copy wl-paste ydotool wtype; do
         command -v "$binary" >/dev/null 2>&1 || printf 'Optional capability not found: %s\n' "$binary"
     done
 }
@@ -126,7 +134,8 @@ install_user_files() {
     for i in "${!sources[@]}"; do
         local src="$source_root/${sources[$i]}" dest="${destinations[$i]}" rel="${destinations[$i]#"$config_root"/}"
         if [[ "$dest" == "$config_root/"* ]]; then rel="config/$rel"; else rel="$(basename -- "$dest")"; fi
-        if [[ "${sources[$i]}" == "shell/settings.json" ]] && is_managed "$dest" && [[ -f "$dest" ]]; then
+        if [[ "${sources[$i]}" == "shell/settings.json" || "${sources[$i]}" == "hyprland/overrides.lua" ]] \
+            && [[ -f "$dest" ]]; then
             printf 'Preserving user settings: %s\n' "$dest"
             continue
         fi
@@ -134,8 +143,14 @@ install_user_files() {
             if is_managed "$dest"; then backup_exact "$dest" "$rel" "$snapshot";
             elif [[ ! -e "$original/$rel" && ! -L "$original/$rel" ]]; then backup_exact "$dest" "$rel" "$original"; fi
         fi
-        install -D -m 0644 -- "$src" "$dest"
-        case "$(basename -- "$dest")" in corvantium-session|corvantium-launch|corvantium-hardware) chmod 0755 "$dest" ;; esac
+        # Hyprland watches main.lua and reloads the moment it changes. Install
+        # through a sibling temp file and rename it, so the watcher never sees a
+        # missing, truncated or half-written config (which shows up as the red
+        # "cannot open main.lua" error banner).
+        local staged="$dest.corvantium-new.$$"
+        install -D -m 0644 -- "$src" "$staged"
+        case "${sources[$i]}" in scripts/*) chmod 0755 "$staged" ;; esac
+        mv -f -- "$staged" "$dest"
         grep -Fxq -- "$dest" "$manifest" || printf '%s\n' "$dest" >> "$manifest"
     done
     for name in "${binaries[@]}"; do
@@ -192,6 +207,12 @@ uninstall_user_files() {
             printf 'Keeping modified user settings: %s\n' "$path"
             continue
         fi
+        if [[ "$path" == "$config_root/hyprland/overrides.lua" && -f "$path" ]] \
+            && ! cmp -s -- "$path" "$source_root/hyprland/overrides.lua"; then
+            preserve_settings=true
+            printf 'Keeping modified compositor overrides: %s\n' "$path"
+            continue
+        fi
         if [[ -e "$path" || -L "$path" ]]; then rm -f -- "$path"; fi
     done < "$manifest"
     if [[ "$restore" == true ]]; then
@@ -219,8 +240,10 @@ uninstall_user_files() {
         fi
     fi
     rm -f -- "$manifest"
-    rmdir "$config_root/hyprland" "$config_root/shell/services" "$config_root/shell/components" "$config_root/shell" "$config_root/scripts" "$config_root" 2>/dev/null || true
-    echo 'Removed manifest-managed Corvantium files.'
+    # Remove directories the install created once nothing of ours remains in
+    # them; user files that are not in the manifest are never targeted.
+    find "$config_root" -depth -type d -empty -delete 2>/dev/null || true
+    printf 'Removed manifest-managed Corvantium files.\n'
 }
 
 remove_session_now() {
@@ -254,10 +277,14 @@ case "$mode" in
         printf 'Existing files at those exact destinations are backed up; other desktop trees are not targets.\n'
         confirm 'Install Corvantium user files?' || { echo 'Install cancelled.'; exit 0; }
         install_user_files
-        [[ "$register" == true ]] && register_session_now
+        if [[ "$register" == true ]]; then
+            register_session_now
+        fi
         ;;
     uninstall)
         uninstall_user_files
-        [[ "$remove_session" == true ]] && remove_session_now
+        if [[ "$remove_session" == true ]]; then
+            remove_session_now
+        fi
         ;;
 esac

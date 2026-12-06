@@ -22,9 +22,13 @@ Singleton {
         RecordWithSound
     }
 
-    // Google Lens takes the image upload directly and answers with a redirect to the
-    // result page, so no third-party image host is needed.
-    property string lensUploadUrl: "https://lens.google.com/v3/upload?hl=en"
+    // Reverse image search. Google Lens' upload endpoint now answers with a token bound
+    // to the uploader's session, so the result page opens empty in any other browser.
+    // This endpoint instead hands back a cbir id whose result page loads standalone.
+    // The request block is required; without it the endpoint answers with no cbir id.
+    property string imageSearchUploadUrl: "https://yandex.com/images/search?rpt=imageview&format=json&request=%7B%22blocks%22%3A%5B%7B%22block%22%3A%22b-page_type_search-by-image__link%22%7D%5D%7D"
+    property string imageSearchResultUrl: "https://yandex.com/images/search?rpt=imageview&cbir_id="
+    property string imageSearchUserAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     function getCommand(x, y, width, height, screenshotPath, action, saveDir = "") {
         // Set command for action
@@ -38,13 +42,14 @@ Singleton {
         const cropInPlace = `${cropBase} '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const cleanup = `rm '${StringUtils.shellSingleQuoteEscape(screenshotPath)}'`
         const slurpRegion = `${rx},${ry} ${rw}x${rh}`
-        const lensSearch = (filePath) => {
+        const imageSearch = (filePath) => {
             // The whole -F argument is already double quoted, so the path must not
             // carry its own quotes or curl treats them as part of the filename.
             const escaped = String(filePath).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$").replace(/`/g, "\\`")
-            return `lens_url=$(curl -s -o /dev/null -w '%{redirect_url}' -m 30 `
-                + `-F "encoded_image=@${escaped}" -F "processed_image_dimensions=" '${root.lensUploadUrl}')`
-                + ` && [ -n "$lens_url" ] && xdg-open "$lens_url"`
+            return `cbir_id=$(curl -s -m 30 -A '${root.imageSearchUserAgent}' `
+                + `-F "upfile=@${escaped};type=image/png" '${root.imageSearchUploadUrl}' `
+                + `| grep -o '"cbirId":"[^"]*"' | head -n 1 | cut -d '"' -f 4 | sed 's|/|%2F|')`
+                + ` && [ -n "$cbir_id" ] && { xdg-open "${root.imageSearchResultUrl}$cbir_id" >/dev/null 2>&1 & }`
         }
         const annotationCommand = `${Config.options.regionSelector.annotation.useSatty ? "satty" : "swappy"} -f -`;
         switch (action) {
@@ -68,7 +73,7 @@ Singleton {
                 return ["bash", "-c", `${cropToStdout} | ${annotationCommand} && ${cleanup}`]
                 break;
             case ScreenshotAction.Action.Search:
-                return ["bash", "-c", `${cropInPlace} && ${lensSearch(screenshotPath)}; ${cleanup}`]
+                return ["bash", "-c", `${cropInPlace} && ${imageSearch(screenshotPath)}; ${cleanup}`]
                 break;
             case ScreenshotAction.Action.CharRecognition:
                 return ["bash", "-c", `${cropInPlace} && tesseract '${StringUtils.shellSingleQuoteEscape(screenshotPath)}' stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\n' '+' | sed 's/\\+$/\\n/') | wl-copy && ${cleanup}`]

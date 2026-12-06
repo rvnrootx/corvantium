@@ -2,7 +2,7 @@
 
 **A signal-led Hyprland desktop.**
 
-Corvantium pairs Hyprland with a compact Quickshell bar and small, connected control panels. A live workspace field, synchronized lyrics, Wi-Fi rates, Bluetooth devices, audio, weather, and time sit in a single glanceable surface. Dark mineral colors, Iosevka typography, and sharp lime signal marks give the desktop its own visual language.
+Corvantium pairs Hyprland with a compact Quickshell bar and small, connected control panels. A live workspace field, synchronized lyrics, Wi-Fi rates, Bluetooth devices, audio, weather, and time sit in a single glanceable surface. True-black glass, larger Iosevka typography, and a warm ember signal give the desktop its own visual language.
 
 The bar keeps its workspace constellation between the clock and connectivity controls. Selecting a control opens a concise panel anchored directly beneath it. The interface favors instant response and clear typography over decorative motion.
 
@@ -76,6 +76,8 @@ Recommended or optional:
 - SDDM for the separately selectable graphical session
 - NetworkManager for the network indicator; BlueZ for Bluetooth; UPower for battery reporting
 - NetworkManager Wi-Fi support through Quickshell for scanning, SSID/signal display, saved networks, and protected network joins
+- cliphist and wl-clipboard for clipboard history (the panel needs both)
+- ydotool (with `ydotoold` running) or wtype to paste an entry into the focused window; without either, entries are copied only
 - fuzzel, wofi, or rofi for application search
 - A terminal (kitty, foot, ghostty, alacritty, wezterm, or konsole)
 - Iosevka Nerd Font for Corvantium’s intended typography; other installed fonts remain usable as fallbacks
@@ -105,6 +107,16 @@ Edit `~/.config/corvantium/shell/settings.json` after installation. Set `weather
 
 The optional `applications` map accepts command names for `launcher`, `terminal`, `file_manager`, and `browser`. Empty values use the built-in installed-app detection order.
 
+Open **Corvantium Settings** from the gear in the dock, the gear in the dynamic island, or `Super + ,`. It covers the compositor options people actually change (gaps, border width and colours, rounding, window opacity, blur, pointer speed, keyboard layout) and the shell's own preferences (dock, island, motion, clock). Compositor changes are written to `~/.config/corvantium/hyprland/overrides.lua` and applied with `hyprctl reload`; shell preferences are written to `shell/settings.json` and take effect immediately.
+
+Windows move with `Super + left-drag` and resize with `Super + right-drag`. Dragging a window edge also resizes, with a widened grab area. System settings apps open as a centred floating sheet instead of tiling at full size.
+
+Right-click empty desktop or workspace space for a context menu with **Change wallpaper**, Corvantium Settings and a terminal. Wallpapers are drawn by the shell itself, so no swww or hyprpaper daemon is required, and the accent pair is sampled from the selected image.
+
+The dock auto-hides by default: it slides in when the pointer reaches the bottom edge and parks again 700 ms after the pointer leaves. Set `dock_autohide` to `false`, or `dock_enabled` to `false`, to keep it out of the way entirely.
+
+The optional `clipboard` map controls capture and paste: `enabled` turns capture off, `capture_images` skips images, `filter_secrets` drops private keys and clipboard entries that announce a password-manager hint, `max_text_kb` caps captured text, `list_limit` bounds how many rows the panel loads, `paste_shortcut` forces `ctrl+v`, `ctrl+shift+v`, or `shift+insert` (default `auto`, which uses the terminal variant for terminal windows), and `paste_backend` forces `ydotool`, `wtype`, `hyprland`, or `none` (default `auto`). Clipboard data stays in cliphist's cache plus a small pinned store under `~/.local/state/corvantium/clipboard`; nothing leaves the machine.
+
 When a track changes, title, artist, album, and duration are sent to LRCLIB for a lyrics lookup. Lookups are paced and results are cached locally. A search link is offered when there is no synced match or the service cannot be reached. Lyrics are not bundled in the repository.
 
 Camera privacy controls are not universal. Corvantium only attempts a physical toggle when a V4L2 device reports a privacy control; it does not claim that an app permission or UI state disables a camera. It does not configure passwordless sudo. Brightness changes are skipped when no backlight device is detected.
@@ -115,7 +127,10 @@ Camera privacy controls are not universal. Corvantium only attempts a physical t
 | --- | --- |
 | Super tap | Application search |
 | Super+Space | Search fallback |
-| Super+G / Super+Tab | Corvantium quick overlay and workspace selector |
+| Super+G | Control centre |
+| Super+Tab | Workspace overview |
+| Super+N | Notification centre |
+| Super+Escape | Dismiss any open surface |
 | Super+/ | Searchable keybinding guide |
 | Super+1 … Super+0 | Switch workspaces 1–10 |
 | Super+Shift+1 … Super+Shift+0 | Move the focused window to workspaces 1–10 |
@@ -127,7 +142,7 @@ Camera privacy controls are not universal. Corvantium only attempts a physical t
 | Print Screen | Select a region and save a timestamped screenshot under Pictures/Screenshots |
 | Super+Shift+S | Copy a selected screenshot region |
 | Super+Shift+G | Recognize music from system audio (requires `songrec` and PulseAudio compatibility) |
-| Super+V | Clipboard history (requires `cliphist`) |
+| Super+V | Clipboard history panel: search, pin, delete, clear, copy and paste |
 | Super+J / Super+M | Hide/show top bar / toggle media panel |
 | Super+Q | Close focused window |
 | Super+D / Super+F / Super+Alt+Space | Maximize / fullscreen / toggle floating |
@@ -144,10 +159,10 @@ Camera privacy controls are not universal. Corvantium only attempts a physical t
     python3 -m py_compile shell/services/*.py
     bash -n scripts/*.sh scripts/corvantium-*
     git diff --check
-    qmllint shell/shell.qml
+    bash scripts/verify-qmllint.sh
     CORVANTIUM_CONFIG_CHECK=1 Hyprland --verify-config --config hyprland/main.lua
 
-The static checks do not prove behavior on every audio device, player, camera, monitor, or SDDM setup. `qmllint` needs the Quickshell QML import paths. See docs/IMPLEMENTATION.md for the checks completed during development and the remaining session-level verification.
+The static checks do not prove behavior on every audio device, player, camera, monitor, or SDDM setup. The lint helper checks every shell module against the installed Quickshell types; stock `qmllint` cannot resolve Quickshell's window types for `shell.qml` itself and reports exit 255 without diagnostics, which the helper classifies as a known limitation. See docs/IMPLEMENTATION.md for the checks completed during development and the remaining session-level verification.
 
 ## Troubleshooting
 
