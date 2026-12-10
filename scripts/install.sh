@@ -52,14 +52,8 @@ destinations=(
     "$config_root/launcher/fuzzel.ini"
 )
 
-# The shell is a QML module tree: every qmldir, surface, component, service and
-# asset ships together. Enumerate it instead of keeping a hand-written list that
-# silently drops new files. Local bytecode is never installed.
-while IFS= read -r -d '' file; do
-    rel="${file#"$source_root"/}"
-    sources+=("$rel")
-    destinations+=("$config_root/$rel")
-done < <(find "$source_root/shell" -type f ! -path '*/__pycache__/*' ! -name '*.pyc' -print0 | sort -z)
+# The Corvantium QML shell moved to legacy/shell and is no longer installed or
+# started. The only shell started by this installer is quickshell/ii (below).
 
 # The end-4 Hyprland config (live setup) ships as a full tree under ~/.config/hypr.
 while IFS= read -r -d '' file; do
@@ -79,14 +73,13 @@ done < <(find "$source_root/quickshell" -type f ! -path '*/__pycache__/*' ! -nam
 while IFS= read -r -d '' file; do
     rel="${file#"$source_root"/}"
     case "$rel" in
-        shell/*) dest="$config_root/$rel" ;;
         hypr/*) dest="$config_home/hypr/${rel#hypr/}" ;;
         quickshell/*) dest="$config_home/quickshell/${rel#quickshell/}" ;;
         *) continue ;;
     esac
     sources+=("$rel")
     destinations+=("$dest")
-done < <(find "$source_root/shell" "$source_root/hypr" "$source_root/quickshell" -type l -print0 | sort -z)
+done < <(find "$source_root/hypr" "$source_root/quickshell" -type l -print0 | sort -z)
 
 # Every Corvantium command is reachable from keybindings, the shell, or both,
 # and they are installed together so none of them go missing.
@@ -162,6 +155,13 @@ preflight() {
     # Icon theme used by the shell.
     if [[ ! -d /usr/share/icons/Papirus && ! -d "$HOME/.local/share/icons/Papirus" ]]; then
         printf 'Missing icon theme: Papirus (install papirus-icon-theme)\n' >&2
+    fi
+    # Night light backend (hyprsunset). Optional: the control-centre tile hides
+    # itself when it is missing.
+    if ! command -v hyprsunset >/dev/null 2>&1; then
+        printf 'Missing optional program: hyprsunset (night light / eye comfort unavailable)\n' >&2
+    elif ! hyprctl hyprsunset profile >/dev/null 2>&1; then
+        printf 'hyprsunset is installed but Hyprland cannot talk to it (night light unavailable)\n' >&2
     fi
     # Power profile backend: at least one of powerprofilesctl / tlp / cpupower.
     if ! command -v powerprofilesctl >/dev/null 2>&1 && ! command -v tlp >/dev/null 2>&1 && ! command -v cpupower >/dev/null 2>&1; then

@@ -36,13 +36,27 @@ nightlight_supported() {
     hyprctl hyprsunset profile >/dev/null 2>&1
 }
 
+nightlight_current_temp() {
+    # Read the colour temperature from the running hyprsunset process, never
+    # from a saved value, so the state stays correct after a restart.
+    local out
+    out="$(hyprctl hyprsunset temperature 2>/dev/null | tr -d '[:space:]')" || out=""
+    if [[ -z "$out" || "$out" == Couldn* ]]; then
+        printf '6000'
+        return
+    fi
+    if [[ "$out" =~ ^[0-9]+$ ]]; then
+        printf '%s' "$out"
+    else
+        printf '6000'
+    fi
+}
+
 nightlight_json() {
-    local enabled=false temperature=3500
-    if [[ -r "$nightlight_file" ]]; then
-        # shellcheck disable=SC1090
-        source "$nightlight_file" 2>/dev/null || true
-        temperature="${CORVANTIUM_NIGHTLIGHT_TEMP:-3500}"
-        enabled="${CORVANTIUM_NIGHTLIGHT_ENABLED:-false}"
+    local temperature enabled=false
+    temperature="$(nightlight_current_temp)"
+    if (( temperature < 6000 )); then
+        enabled=true
     fi
     if nightlight_supported; then
         printf '{"supported":true,"enabled":%s,"temperature":%s}' "$enabled" "$temperature"
@@ -86,28 +100,55 @@ set_brightness() {
 
 set_nightlight() {
     local mode="${1:-}"
+    local temp="${2:-}"
+    nightlight_supported || { json_error "hyprsunset unavailable"; exit 3; }
     case "$mode" in
         on)
-            nightlight_supported || { json_error "hyprsunset unavailable"; exit 3; }
-            local temperature=3500
-            [[ -r "$nightlight_file" ]] && source "$nightlight_file" 2>/dev/null || true
-            temperature="${CORVANTIUM_NIGHTLIGHT_TEMP:-3500}"
-            hyprctl hyprsunset temperature "$temperature" >/dev/null 2>&1 || {
-                json_error "hyprsunset refused the request"; exit 4
-            }
-            printf 'CORVANTIUM_NIGHTLIGHT_ENABLED=true\nCORVANTIUM_NIGHTLIGHT_TEMP=%s\n' "$temperature" > "$nightlight_file"
-            printf '{"ok":true,"enabled":true,"temperature":%s}\n' "$temperature"
+            local temperature="${temp:-3500}"
+            [[ "$temperature" =~ ^[0-9]+$ ]] || temperature=3500
+            if (( temperature >= 6000 )); then
+                hyprctl hyprsunset temperature 6000 >/dev/null 2>&1 || true
+                printf '{"ok":true,"enabled":false,"temperature":6000}\n'
+            else
+                hyprctl hyprsunset temperature "$temperature" >/dev/null 2>&1 || {
+                    json_error "hyprsunset refused the request"; exit 4
+                }
+                printf '{"ok":true,"enabled":true,"temperature":%s}\n' "$temperature"
+            fi
             ;;
         off)
-            nightlight_supported || { json_error "hyprsunset unavailable"; exit 3; }
-            hyprctl hyprsunset identity >/dev/null 2>&1 || true
-            printf 'CORVANTIUM_NIGHTLIGHT_ENABLED=false\nCORVANTIUM_NIGHTLIGHT_TEMP=%s\n' \
-                "$(sed -n 's/^CORVANTIUM_NIGHTLIGHT_TEMP=//p' "$nightlight_file" 2>/dev/null || echo 3500)" \
-                > "$nightlight_file"
-            printf '{"ok":true,"enabled":false}\n'
+            hyprctl hyprsunset temperature 6000 >/dev/null 2>&1 || true
+            printf '{"ok":true,"enabled":false,"temperature":6000}\n'
+            ;;
+        toggle)
+            local current
+            current="$(nightlight_current_temp)"
+            if (( current < 6000 )); then
+                hyprctl hyprsunset temperature 6000 >/dev/null 2>&1 || true
+                printf '{"ok":true,"enabled":false,"temperature":6000}\n'
+            else
+                local temperature="${temp:-3500}"
+                [[ "$temperature" =~ ^[0-9]+$ ]] || temperature=3500
+                hyprctl hyprsunset temperature "$temperature" >/dev/null 2>&1 || {
+                    json_error "hyprsunset refused the request"; exit 4
+                }
+                printf '{"ok":true,"enabled":true,"temperature":%s}\n' "$temperature"
+            fi
+            ;;
+        temp)
+            [[ "$temp" =~ ^[0-9]+$ ]] || { json_error "temperature needs a number"; exit 2; }
+            if (( temp >= 6000 )); then
+                hyprctl hyprsunset temperature 6000 >/dev/null 2>&1 || true
+                printf '{"ok":true,"enabled":false,"temperature":6000}\n'
+            else
+                hyprctl hyprsunset temperature "$temp" >/dev/null 2>&1 || {
+                    json_error "hyprsunset refused the request"; exit 4
+                }
+                printf '{"ok":true,"enabled":true,"temperature":%s}\n' "$temp"
+            fi
             ;;
         *)
-            json_error "nightlight needs on or off"; exit 2
+            json_error "nightlight needs on, off, toggle or temp"; exit 2
             ;;
     esac
 }

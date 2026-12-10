@@ -83,6 +83,18 @@ Scope {
                   root.nightLightEnabled ? "Night light on" : "Night light off");
     }
 
+    function setNightLightTemperature(temp) {
+        if (!root.nightLightSupported)
+            return;
+        const value = Math.max(2500, Math.min(6000, Math.round(temp)));
+        actionProcess.exec([Quickshell.shellDir + "/../scripts/corvantium-system",
+                            "nightlight", "temp", String(value)]);
+        status.nightlight.temperature = value;
+        status.nightlight.enabled = value < 6000;
+        Ui.osd("night", value < 6000 ? 1 : 0,
+                  value < 6000 ? "Night light " + value + " K" : "Night light off");
+    }
+
     function setPowerProfile(profile) {
         if (!root.powerProfilesSupported || profile === "")
             return;

@@ -5,6 +5,7 @@
   "weather_refresh_minutes": 30,
   "show_weather": true,
   "island_enabled": true,
+  "night_light_enabled": false,
   "ask_panel_enabled": true,
   "dock_enabled": true,
   "dock_autohide": true,

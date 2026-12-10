@@ -31,6 +31,12 @@ The bar keeps its workspace constellation between the clock and connectivity con
 
 The project targets Hyprland 0.55+ and Quickshell 0.3+. Hyprland 0.55 moved new configuration to Lua; Corvantium rejects older Hyprland versions instead of supplying a mismatched config. The desktop is hardware-agnostic within the installed Wayland/Hyprland stack: it does not install or change GPU drivers or use vendor-only flags.
 
+## Legacy shell
+
+The original Corvantium QML shell now lives in `legacy/shell/`. It is not
+installed or started by default; the session uses `quickshell/ii` instead. Keep
+it for reference or restore it manually if you want the old bar.
+
 ## Switching sessions
 
 Corvantium uses the installed Hyprland executable with its own session profile. Log out and select **Hyprland Corvantium** in SDDM to start it; select another installed session to return. Switching sessions happens at the login screen.

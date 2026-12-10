@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Start the dots-hyprland fork (Corvantium restyle) as its own Hyprland session.
+# It uses ~/.config/hypr and ~/.config/quickshell/ii, so it never reads or
+# writes the Corvantium config in ~/.config/corvantium.
+set -euo pipefail
+
+config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+compositor="$(command -v Hyprland || command -v hyprland || true)"
+
+if [[ -z "$compositor" ]]; then
+    printf '%s\n' 'This session needs Hyprland.' >&2
+    exit 127
+fi
+
+if ! command -v qs >/dev/null 2>&1; then
+    printf '%s\n' 'This session needs Quickshell (the "qs" command).' >&2
+    exit 127
+fi
+
+if [[ ! -r "$config_home/hypr/hyprland.lua" ]]; then
+    printf 'Hyprland config is missing: %s/hypr/hyprland.lua\n' "$config_home" >&2
+    exit 1
+fi
+
+if [[ ! -r "$config_home/quickshell/ii/shell.qml" ]]; then
+    printf 'Quickshell config is missing: %s/quickshell/ii/shell.qml\n' "$config_home" >&2
+    exit 1
+fi
+
+# The dots shell is the notification server. Stop the common competing daemon
+# for this session only; other sessions start it again on their own login.
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user stop swaync.service >/dev/null 2>&1 || true
+fi
+
+export XDG_SESSION_DESKTOP=Hyprland
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Hyprland
+
+# exec replaces this shell with Hyprland, the standard way to start a session
+# from a display manager. Quickshell starts from the hyprland.start hook as
+# `qs -c ii`, the bar the user runs all day.
+exec "$compositor" --config "$config_home/hypr/hyprland.lua" "$@"

@@ -680,6 +680,8 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
+                        visible: Power.nightLightSupported
+
                         Glyph {
                             name: "moon"
                             size: 13
@@ -690,14 +692,12 @@ PanelWindow {
                             spacing: 0
                             Text {
                                 text: "Night light"
-                                color: Power.nightLightSupported ? Theme.inkSoft : Theme.inkFaint
+                                color: Theme.inkSoft
                                 font.family: Theme.sans
                                 font.pixelSize: Theme.body
                             }
                             Text {
-                                text: Power.nightLightSupported
-                                    ? Power.nightLightTemperature + " K"
-                                    : "hyprsunset not available"
+                                text: Power.nightLightTemperature + " K"
                                 color: Theme.inkFaint
                                 font.family: Theme.sans
                                 font.pixelSize: Theme.micro
@@ -707,9 +707,19 @@ PanelWindow {
                             checked: Power.nightLightEnabled
                             interactive: Power.nightLightSupported
                             accent: Theme.warning
-                            opacity: Power.nightLightSupported ? 1 : 0.4
                             onToggled: Power.toggleNightLight()
                         }
+                    }
+
+                    Fader {
+                        Layout.fillWidth: true
+                        visible: Power.nightLightSupported
+                        value: Power.nightLightTemperature
+                        from: 2500
+                        to: 6000
+                        accent: Theme.warning
+                        interactive: Power.nightLightSupported
+                        onMoved: value => Power.setNightLightTemperature(value)
                     }
                 }
 
