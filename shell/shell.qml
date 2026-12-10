@@ -51,6 +51,8 @@ ShellRoot {
         function toggleClipboard(): void { Ui.toggleSurface("clipboard"); }
         function closeClipboard(): void { Ui.closeSurface(); }
         function toggleSettings(): void { Ui.toggleSurface("settings"); }
+        function toggleNotepad(): void { Ui.toggleNotepad(); }
+        function toggleAsk(): void { Ask.toggle(); }
 
         // Dynamic Island
         function toggleIsland(): void { Ui.toggleIsland(); }
@@ -127,6 +129,7 @@ ShellRoot {
     Launcher {}
     SettingsApp {}
     Overview {}
+    NotepadSidebar {}
 
     // ── Clipboard ────────────────────────────────────────────────────────────
     // Explicit state, wired through Ui.surface === "clipboard". The surface

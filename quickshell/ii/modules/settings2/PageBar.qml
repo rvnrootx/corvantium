@@ -339,4 +339,18 @@ SgPage {
             }
         }
     }
+
+    SgCard {
+        title: "Control centre"
+
+        SgRow {
+            label: "Session control section"
+            description: "Logout, reboot and power off buttons in the right sidebar"
+
+            SgToggle {
+                checked: Config.options.sidebar.sessionControls.enable
+                onToggled: Config.options.sidebar.sessionControls.enable = checked
+            }
+        }
+    }
 }

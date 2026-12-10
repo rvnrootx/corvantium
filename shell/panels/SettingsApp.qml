@@ -513,6 +513,15 @@ PanelWindow {
                                 onToggled: value => win.setShell("island_enabled", value)
                             }
 
+                            Section { label: "Side panels"; Layout.fillWidth: true }
+
+                            ToggleRow {
+                                label: "Brave Ask panel"
+                                hint: "SUPER + O opens search.brave.com/ask at the left edge"
+                                checked: Theme.settings.ask_panel_enabled !== false
+                                onToggled: value => win.setShell("ask_panel_enabled", value)
+                            }
+
                             Section { label: "Motion and material"; Layout.fillWidth: true }
 
                             ToggleRow {

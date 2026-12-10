@@ -23,8 +23,15 @@ Item {
     property bool loaded: false
 
     function save() {
-        if (!root.loaded) return;
+        // Never write before the real file is on screen, or a not-yet-ready
+        // path would save an empty note over the saved one.
+        if (!root.loaded || String(noteFile.path) === "")
+            return;
         noteFile.setText(noteArea.text);
+    }
+
+    function focusEditor() {
+        noteArea.forceActiveFocus();
     }
 
     ColumnLayout {
@@ -118,6 +125,8 @@ Item {
         path: root.dirReady ? Qt.resolvedUrl(root.notePath) : ""
         watchChanges: false
         onLoaded: {
+            if (String(noteFile.path) === "")
+                return; // the state folder is not ready yet
             noteArea.text = noteFile.text();
             root.loaded = true;
         }

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Corvantium Brave Ask panel.
+
+Quickshell 0.3.2 as packaged here has no Web module, so this script hosts the
+page in its own frameless QtWebEngine window. Hyprland floats and pins the
+window and places it against the left edge below the top bar, which makes it
+read as part of the shell instead of a browser window.
+
+Usage:
+    corvantium-ask [url]
+
+Close with Escape, SUPER + O, or by closing the window.
+"""
+
+import os
+import signal
+import sys
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QGuiApplication, QShortcut, QKeySequence
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QApplication, QWidget
+
+DEFAULT_URL = "https://search.brave.com/ask"
+BAR_HEIGHT = 38
+GAP = 8
+PANEL_WIDTH = 432
+
+
+def state_dir() -> str:
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    path = os.path.join(base, "corvantium", "ask")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+class AskPanel(QWidget):
+    def __init__(self, url: str) -> None:
+        super().__init__()
+        self.setWindowTitle("Corvantium Ask")
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
+        self.setAttribute(Qt.WA_OpaquePaintEvent, True)
+        self.setStyleSheet("background-color: #050505;")
+
+        profile = QWebEngineProfile("corvantium-ask", self)
+        profile.setPersistentStoragePath(state_dir())
+        profile.setCachePath(os.path.join(state_dir(), "cache"))
+        profile.setPersistentCookiesPolicy(QWebEngineProfile.ForcePersistentCookies)
+
+        self.view = QWebEngineView(self)
+        self.view.setPage(QWebEnginePage(profile, self.view))
+        self.view.setContextMenuPolicy(Qt.NoContextMenu)
+        self.view.settings().setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture, False)
+        self.view.setUrl(QUrl(url))
+        self.view.setGeometry(0, 0, PANEL_WIDTH, 900)
+
+        QShortcut(QKeySequence("Escape"), self, activated=self.close)
+
+    def place(self) -> None:
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        if screen is None:
+            return
+        area = screen.availableGeometry()
+        geometry = self.geometry()
+        geometry.setX(area.x() + GAP)
+        geometry.setY(area.y() + BAR_HEIGHT + GAP)
+        geometry.setWidth(PANEL_WIDTH)
+        geometry.setHeight(max(320, area.height() - BAR_HEIGHT - GAP * 2))
+        self.setGeometry(geometry)
+        self.view.setGeometry(0, 0, geometry.width(), geometry.height())
+
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt naming)
+        super().showEvent(event)
+        self.place()
+        self.view.setFocus(Qt.OtherFocusReason)
+
+
+def main() -> int:
+    url = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_URL
+
+    QGuiApplication.setApplicationName("Corvantium Ask")
+    QApplication.setApplicationDisplayName("Corvantium Ask")
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("Corvantium Ask")
+
+    panel = AskPanel(url)
+    panel.show()
+
+    # Closing from the shell sends SIGTERM; stop cleanly instead of aborting.
+    signal.signal(signal.SIGTERM, lambda *_: app.quit())
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

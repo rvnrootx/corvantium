@@ -24,6 +24,10 @@ Scope {
     // The reserved top band.
     property bool barVisible: true
 
+    // Notepad sidebar (SUPER + A). It is not an immersive surface: the bar
+    // stays visible above it.
+    property bool notepadOpen: false
+
     // Dynamic Island.
     property bool islandExpanded: false
     property bool islandPinned: false
@@ -38,6 +42,7 @@ Scope {
     // ── Transitions ──────────────────────────────────────────────────────────
     function openSurface(name) {
         // Closing an immersive surface is a no-op; opening one overtakes.
+        root.notepadOpen = false;
         root.islandExpanded = false;
         root.islandPinned = false;
         // Bar popovers keep the band visible; only the truly immersive
@@ -66,7 +71,23 @@ Scope {
         root.islandPinned = false;
     }
 
+    function toggleNotepad() {
+        if (root.notepadOpen) {
+            root.notepadOpen = false;
+            return;
+        }
+        if (root.surface !== "")
+            root.closeSurface();
+        root.islandExpanded = false;
+        root.islandPinned = false;
+        root.notepadOpen = true;
+    }
+
     function dismissAll() {
+        if (root.notepadOpen) {
+            root.notepadOpen = false;
+            return true;
+        }
         if (root.surface !== "") {
             root.closeSurface();
             return true;

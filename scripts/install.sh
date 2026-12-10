@@ -61,6 +61,33 @@ while IFS= read -r -d '' file; do
     destinations+=("$config_root/$rel")
 done < <(find "$source_root/shell" -type f ! -path '*/__pycache__/*' ! -name '*.pyc' -print0 | sort -z)
 
+# The end-4 Hyprland config (live setup) ships as a full tree under ~/.config/hypr.
+while IFS= read -r -d '' file; do
+    rel="${file#"$source_root"/}"
+    sources+=("$rel")
+    destinations+=("$config_home/hypr/${rel#hypr/}")
+done < <(find "$source_root/hypr" -type f ! -path '*/__pycache__/*' ! -name '*.pyc' -print0 | sort -z)
+
+# Quickshell (ii) is the live shell: ship its whole module tree to ~/.config/quickshell.
+while IFS= read -r -d '' file; do
+    rel="${file#"$source_root"/}"
+    sources+=("$rel")
+    destinations+=("$config_home/quickshell/${rel#quickshell/}")
+done < <(find "$source_root/quickshell" -type f ! -path '*/__pycache__/*' ! -name '*.pyc' -print0 | sort -z)
+
+# Preserve symlinked icon aliases (quickshell ships several).
+while IFS= read -r -d '' file; do
+    rel="${file#"$source_root"/}"
+    case "$rel" in
+        shell/*) dest="$config_root/$rel" ;;
+        hypr/*) dest="$config_home/hypr/${rel#hypr/}" ;;
+        quickshell/*) dest="$config_home/quickshell/${rel#quickshell/}" ;;
+        *) continue ;;
+    esac
+    sources+=("$rel")
+    destinations+=("$dest")
+done < <(find "$source_root/shell" "$source_root/hypr" "$source_root/quickshell" -type l -print0 | sort -z)
+
 # Every Corvantium command is reachable from keybindings, the shell, or both,
 # and they are installed together so none of them go missing.
 for command in "$source_root"/scripts/corvantium-*; do
@@ -125,6 +152,26 @@ preflight() {
     for binary in wpctl playerctl brightnessctl v4l2-ctl fuzzel wofi cliphist wl-copy wl-paste ydotool wtype; do
         command -v "$binary" >/dev/null 2>&1 || printf 'Optional capability not found: %s\n' "$binary"
     done
+    # Fonts required by the shell theme.
+    if ! fc-list 2>/dev/null | grep -i 'Iosevka Nerd Font' >/dev/null; then
+        printf 'Missing required font: Iosevka Nerd Font (install a Nerd Font package)\n' >&2
+    fi
+    if ! fc-list 2>/dev/null | grep -i 'Noto Sans' >/dev/null; then
+        printf 'Missing required font: Noto Sans\n' >&2
+    fi
+    # Icon theme used by the shell.
+    if [[ ! -d /usr/share/icons/Papirus && ! -d "$HOME/.local/share/icons/Papirus" ]]; then
+        printf 'Missing icon theme: Papirus (install papirus-icon-theme)\n' >&2
+    fi
+    # Power profile backend: at least one of powerprofilesctl / tlp / cpupower.
+    if ! command -v powerprofilesctl >/dev/null 2>&1 && ! command -v tlp >/dev/null 2>&1 && ! command -v cpupower >/dev/null 2>&1; then
+        printf 'Missing power profile backend: install power-profiles-daemon (powerprofilesctl) or tlp\n' >&2
+    elif ! command -v powerprofilesctl >/dev/null 2>&1; then
+        printf 'powerprofilesctl not found; power profiles will use tlp/cpupower if available\n' >&2
+    fi
+    if ! command -v tlp >/dev/null 2>&1; then
+        printf 'tlp not found; power profiles will use power-profiles-daemon/cpupower if available\n' >&2
+    fi
 }
 
 install_user_files() {
@@ -139,9 +186,16 @@ install_user_files() {
             printf 'Preserving user settings: %s\n' "$dest"
             continue
         fi
-        if [[ -e "$dest" || -L "$dest" ]]; then
+        if [[ "$dest" == "$config_root/"* ]] && { [[ -e "$dest" || -L "$dest" ]]; }; then
             if is_managed "$dest"; then backup_exact "$dest" "$rel" "$snapshot";
             elif [[ ! -e "$original/$rel" && ! -L "$original/$rel" ]]; then backup_exact "$dest" "$rel" "$original"; fi
+        fi
+        if [[ -L "$src" ]]; then
+            mkdir -p -- "$(dirname -- "$dest")"
+            rm -f -- "$dest"
+            ln -s -- "$(readlink -- "$src")" "$dest"
+            grep -Fxq -- "$dest" "$manifest" || printf '%s\n' "$dest" >> "$manifest"
+            continue
         fi
         # Hyprland watches main.lua and reloads the moment it changes. Install
         # through a sibling temp file and rename it, so the watcher never sees a
@@ -168,11 +222,10 @@ install_user_files() {
 }
 
 desktop_exec_value() {
-    python3 - "$bin_root/corvantium-session" <<'PY'
-import sys
-path = sys.argv[1]
-print('"' + path.replace('\\', '\\\\').replace('"', '\\"') + '"')
-PY
+    # SDDM hands the whole Exec line to a login shell as a single word, so the
+    # path must not be wrapped in quotes: the shell would look for a file whose
+    # name contains the quote characters and the session would exit at once.
+    printf '%s\n' "$bin_root/corvantium-session"
 }
 
 register_session_now() {

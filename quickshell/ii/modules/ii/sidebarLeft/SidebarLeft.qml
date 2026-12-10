@@ -84,25 +84,27 @@ Scope { // Scope
     Loader {
         id: sidebarLoader
         active: true
-        
+
         sourceComponent: PanelWindow { // Window
             id: panelWindow
-            visible: GlobalStates.sidebarLeftOpen
-            
+
             property bool extend: false
-            property real sidebarWidth: panelWindow.extend ? Appearance.sizes.sidebarWidthExtended : Appearance.sizes.sidebarWidth
+            property real sidebarWidth: Appearance.sizes.sidebarWidth
             property var contentParent: sidebarLeftBackground
 
             function hide() {
-                GlobalStates.sidebarLeftOpen = false
+                LeftPanel.close()
             }
 
+            // The surface stays mapped; the card inside slides. That way the
+            // open and the close are one short animation, and a hidden panel
+            // covers nothing and takes no clicks.
             exclusionMode: ExclusionMode.Normal
             exclusiveZone: root.pin ? sidebarWidth : 0
-            implicitWidth: Appearance.sizes.sidebarWidthExtended + Appearance.sizes.elevationMargin
+            visible: LeftPanel.notepadOpen
+            implicitWidth: Appearance.sizes.sidebarWidth + Appearance.sizes.elevationMargin
             WlrLayershell.namespace: "quickshell:sidebarLeft"
-            // Hyprland 0.49: OnDemand is Exclusive, Exclusive just breaks click-outside-to-close
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: LeftPanel.notepadOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             color: "transparent"
 
             anchors {
@@ -111,15 +113,31 @@ Scope { // Scope
                 bottom: true
             }
 
+            // The window is unmapped when closed (visible binding below), so a
+            // closed panel takes no input at all. When open, the mask tracks the
+            // card so only the card takes clicks.
             mask: Region {
                 item: sidebarLeftBackground
             }
 
-            onVisibleChanged: {
-                if (visible) {
-                    GlobalFocusGrab.addDismissable(panelWindow);
-                } else {
-                    GlobalFocusGrab.removeDismissable(panelWindow);
+            Connections {
+                target: LeftPanel
+                function onModeChanged() {
+                    // The grab needs a focused surface. Give the compositor a
+                    // moment to hand the keyboard to this window first, or the
+                    // grab clears at once and closes the panel again.
+                    if (LeftPanel.notepadOpen)
+                        grabTimer.restart();
+                    else
+                        GlobalFocusGrab.removeDismissable(panelWindow);
+                }
+            }
+            Timer {
+                id: grabTimer
+                interval: 200
+                onTriggered: {
+                    if (LeftPanel.notepadOpen)
+                        GlobalFocusGrab.addDismissable(panelWindow);
                 }
             }
             Connections {
@@ -136,29 +154,31 @@ Scope { // Scope
             }
             Rectangle {
                 id: sidebarLeftBackground
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.topMargin: Appearance.sizes.hyprlandGapsOut
-                anchors.leftMargin: Appearance.sizes.hyprlandGapsOut
+
+                // Hidden position: fully left of the screen, plus the gap.
+                readonly property real hiddenX: -(width + Appearance.sizes.hyprlandGapsOut * 2)
+
+                x: LeftPanel.notepadOpen ? LeftPanel.panelX : hiddenX
+                y: Appearance.sizes.hyprlandGapsOut
                 width: panelWindow.sidebarWidth - Appearance.sizes.hyprlandGapsOut - Appearance.sizes.elevationMargin
-                height: parent.height - Appearance.sizes.hyprlandGapsOut * 2
+                height: panelWindow.height - Appearance.sizes.hyprlandGapsOut * 2
                 color: ColorUtils.mix(Appearance.colors.colLayer0, "#000000", Appearance.m3colors.darkmode ? 0.25 : 0.02)
                 border.width: 1
                 border.color: ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.10)
                 radius: 10
 
-                Behavior on width {
-                    animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                Behavior on x {
+                    enabled: LeftPanel.slide
+                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
 
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Escape) {
                         panelWindow.hide();
+                        event.accepted = true;
                     }
                     if (event.modifiers === Qt.ControlModifier) {
-                        if (event.key === Qt.Key_O) {
-                            panelWindow.extend = !panelWindow.extend;
-                        } else if (event.key === Qt.Key_D) {
+                        if (event.key === Qt.Key_D) {
                             root.toggleDetach();
                         } else if (event.key === Qt.Key_P) {
                             root.togglePin();
@@ -179,11 +199,7 @@ Scope { // Scope
             property var contentParent: detachedSidebarBackground
             color: "transparent"
 
-            visible: GlobalStates.sidebarLeftOpen
-            onVisibleChanged: {
-                if (!visible) GlobalStates.sidebarLeftOpen = false;
-            }
-            
+            visible: LeftPanel.notepadOpen
             Rectangle {
                 id: detachedSidebarBackground
                 anchors.fill: parent
@@ -201,47 +217,55 @@ Scope { // Scope
         }
     }
 
+    Connections {
+        target: GlobalStates
+        // Other parts of the shell (the bar button, the corner hotspots) still
+        // flip this flag. Keep the panel in step with it.
+        function onSidebarLeftOpenChanged() {
+            if (GlobalStates.sidebarLeftOpen) {
+                if (!LeftPanel.open || LeftPanel.mode === "ask" && !LeftPanel.askRunning)
+                    LeftPanel.openNotepad();
+            } else if (LeftPanel.open) {
+                LeftPanel.close();
+            }
+        }
+    }
+
     IpcHandler {
         target: "sidebarLeft"
 
         function toggle(): void {
-            GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen
+            LeftPanel.toggle("notepad");
         }
 
         function close(): void {
-            GlobalStates.sidebarLeftOpen = false
+            LeftPanel.close();
         }
 
         function open(): void {
-            GlobalStates.sidebarLeftOpen = true
+            LeftPanel.openNotepad();
         }
     }
 
     GlobalShortcut {
         name: "sidebarLeftToggle"
-        description: "Toggles left sidebar on press"
+        description: "Toggles the Notepad panel on press"
 
-        onPressed: {
-            GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen;
-        }
+        onPressed: LeftPanel.toggle("notepad")
     }
 
     GlobalShortcut {
         name: "sidebarLeftOpen"
-        description: "Opens left sidebar on press"
+        description: "Opens the Notepad panel on press"
 
-        onPressed: {
-            GlobalStates.sidebarLeftOpen = true;
-        }
+        onPressed: LeftPanel.openNotepad()
     }
 
     GlobalShortcut {
         name: "sidebarLeftClose"
-        description: "Closes left sidebar on press"
+        description: "Closes the left panel on press"
 
-        onPressed: {
-            GlobalStates.sidebarLeftOpen = false;
-        }
+        onPressed: LeftPanel.close()
     }
 
     GlobalShortcut {

@@ -159,6 +159,11 @@ Singleton {
                 }
             }
 
+            property JsonObject askPanel: JsonObject { // Brave Ask panel (SUPER + O)
+                property bool enable: true
+                property bool animateSlide: true // Panels slide in from the left edge
+            }
+
             property JsonObject apps: JsonObject {
                 property string bluetooth: "kcmshell6 kcm_bluetooth"
                 property string changePassword: "kitty -1 --hold=yes fish -i -c 'passwd'"
@@ -281,8 +286,8 @@ Singleton {
                 property JsonObject island: JsonObject { // Dynamic island media widget
                     property real pillWidth: 278
                     property real pillHeight: 38
-                    property real cardWidth: 340
-                    property real cardHeight: 220
+                    property real cardWidth: 460
+                    property real cardHeight: 400
                     property real transparency: 0.35 // How see-through the island is, 0 = solid
                     property bool transparent: false // No background at all, just the content over the bar
                     property string shape: "round" // "round", "box" or "square"
@@ -612,6 +617,10 @@ Singleton {
                     property bool showMic: false
                     property bool showVolume: true
                     property bool showBrightness: true
+                }
+
+                property JsonObject sessionControls: JsonObject {
+                    property bool enable: true
                 }
             }
 

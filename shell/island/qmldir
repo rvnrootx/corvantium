@@ -1,5 +1,10 @@
 module Island
 Island 1.0 Island.qml
 IslandExpanded 1.0 IslandExpanded.qml
+IslandMediaPage 1.0 IslandMediaPage.qml
+IslandNetworkPage 1.0 IslandNetworkPage.qml
+IslandSoundPage 1.0 IslandSoundPage.qml
+IslandNotificationsPage 1.0 IslandNotificationsPage.qml
+IslandTimerPage 1.0 IslandTimerPage.qml
 SpectrumBars 1.0 SpectrumBars.qml
 Toast 1.0 Toast.qml

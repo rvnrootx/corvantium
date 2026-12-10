@@ -1,3 +1,4 @@
+import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -19,7 +20,23 @@ Item {
     property int tabCount: swipeView.count
 
     function focusActiveItem() {
-        swipeView.currentItem.forceActiveFocus()
+        const item = swipeView.currentItem;
+        if (item && item.focusEditor) item.focusEditor();
+        else if (item) item.forceActiveFocus();
+    }
+
+    Connections {
+        target: LeftPanel
+        // The surface needs the keyboard before the text area can take it.
+        function onNotepadShown() {
+            focusTimer.restart();
+        }
+    }
+
+    Timer {
+        id: focusTimer
+        interval: 0
+        onTriggered: root.focusActiveItem()
     }
 
     Keys.onPressed: (event) => {
@@ -126,6 +143,7 @@ Item {
                 font.family: Appearance.font.family.monospace
                 color: Appearance.colors.colSubtext
             }
+
         }
 
         Rectangle {

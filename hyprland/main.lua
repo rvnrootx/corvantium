@@ -142,6 +142,7 @@ for _, namespace in ipairs({
     "corvantium:osd",
     "corvantium:clipboard",
     "corvantium:settings",
+    "corvantium:notepad",
 }) do
     hl.layer_rule({
         match = { namespace = namespace },
@@ -179,6 +180,18 @@ for _, class in ipairs({
     })
 end
 hl.window_rule({ match = { modal = true }, float = true, center = true })
+
+-- Brave Ask appears as a left side panel. The Qt window itself is frameless
+-- and sets its own size against the left edge; Hyprland keeps it floating and
+-- on every workspace so it reads as part of the shell rather than a browser.
+hl.window_rule({
+    match = { title = "Corvantium Ask" },
+    float = true,
+    pin = true,
+    border_size = 0,
+    no_shadow = true,
+    no_blur = true,
+})
 
 -- Start the shell. Config verification skips autostart so the check does not
 -- launch a UI.
@@ -218,6 +231,12 @@ hl.bind("SUPER + M", command(qs_call .. "toggleIsland"), {
 })
 hl.bind("SUPER + J", command(qs_call .. "toggleBar"), {
     description = "Corvantium: show or hide the top clusters",
+})
+hl.bind("SUPER + A", command(qs_call .. "toggleNotepad"), {
+    description = "Corvantium: notepad sidebar",
+})
+hl.bind("SUPER + O", command(qs_call .. "toggleAsk"), {
+    description = "Corvantium: Brave Ask panel",
 })
 hl.bind("SUPER + ESCAPE", command(qs_call .. "closeAll"), {
     description = "Corvantium: dismiss any open surface",

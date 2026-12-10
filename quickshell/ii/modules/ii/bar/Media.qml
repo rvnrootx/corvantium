@@ -37,7 +37,17 @@ Item {
     // Lyrics, shared by the collapsed strip and the expanded card
     property string lyricKey: ""
     property var lyricLines: []
+    property string lyricPlain: ""
+    property string lyricStatus: ""
     property real playbackPosition: 0
+
+    readonly property var pageOrder: ["media", "network", "sound", "alerts", "timer"]
+
+    function cyclePage(delta) {
+        const index = root.pageOrder.indexOf(root.page);
+        const next = (index + delta + root.pageOrder.length) % root.pageOrder.length;
+        root.page = root.pageOrder[next];
+    }
 
     readonly property int currentLyricIndex: {
         if (!root.activePlayer || root.lyricLines.length === 0)
@@ -136,11 +146,15 @@ Item {
         if (!(Config.options.privacy.onlineLyrics ?? false)) { // Off by default: no lyric lookups leave the machine
             root.lyricKey = "";
             root.lyricLines = [];
+            root.lyricPlain = "";
+            root.lyricStatus = "disabled";
             return;
         }
         if (!root.activePlayer) {
             root.lyricKey = "";
             root.lyricLines = [];
+            root.lyricPlain = "";
+            root.lyricStatus = "";
             return;
         }
         const key = [
@@ -154,8 +168,12 @@ Item {
             return;
         root.lyricKey = key;
         root.lyricLines = [];
-        if (!root.activePlayer.trackTitle || !root.activePlayer.trackArtist)
+        root.lyricPlain = "";
+        root.lyricStatus = "loading";
+        if (!root.activePlayer.trackTitle || !root.activePlayer.trackArtist) {
+            root.lyricStatus = "metadata-missing";
             return;
+        }
         lyricProcess.exec([
             "python3", Quickshell.shellDir + "/services/lyrics.py",
             "--title", root.activePlayer.trackTitle,
@@ -192,8 +210,12 @@ Item {
                 try {
                     const payload = JSON.parse(text);
                     root.lyricLines = payload.lines || [];
+                    root.lyricPlain = payload.plain || "";
+                    root.lyricStatus = payload.status || "";
                 } catch (error) {
                     root.lyricLines = [];
+                    root.lyricPlain = "";
+                    root.lyricStatus = "error";
                 }
             }
         }
@@ -286,7 +308,7 @@ Item {
                     const dy = event.y - pillMouseArea.pressY;
                     if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
                         pillMouseArea.swiped = true;
-                        root.page = root.page === "media" ? "controls" : "media";
+                        root.cyclePage(dx > 0 ? -1 : 1);
                         GlobalStates.mediaControlsOpen = true;
                     }
                 }
@@ -427,7 +449,7 @@ Item {
                     const dx = event.x - cardBackgroundArea.pressX;
                     if (Math.abs(dx) > 60) {
                         cardBackgroundArea.swiped = true;
-                        root.page = root.page === "media" ? "controls" : "media";
+                        root.cyclePage(dx > 0 ? -1 : 1);
                     }
                 }
                 onClicked: {
@@ -436,233 +458,25 @@ Item {
                 }
             }
 
-            ColumnLayout {
-                anchors {
-                    fill: parent
-                    margins: 10
-                }
-                spacing: 6
-                visible: !root.controlsPage
-
-                Loader {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    active: root.hasPlayer
-                    sourceComponent: PlayerControl {
-                        player: root.activePlayer
-                        showBackground: false
-                        radius: root.islandShape === "round" ? 20 : (root.islandShape === "box" ? 8 : 2)
-                        onArtActivated: root.openPlayerApp()
-                    }
-                }
-
-                StyledText { // Nothing playing placeholder
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    visible: !root.hasPlayer
-                    verticalAlignment: Text.AlignVCenter
-                    horizontalAlignment: Text.AlignHCenter
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Qt.rgba(1, 1, 1, 0.6)
-                    text: Translation.tr("Nothing playing")
-                }
-
-                RowLayout { // Quick actions
-                    visible: root.showActions
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    Layout.rightMargin: 4
-                    Layout.bottomMargin: 2
-                    spacing: 6
-
-                    IslandActionButton {
-                        visible: root.islandConfig.actions?.settings ?? true
-                        icon: "tune"
-                        label: Translation.tr("Settings")
-                        onActivated: root.openSettings()
-                    }
-                    IslandActionButton {
-                        visible: root.islandConfig.actions?.notifications ?? true
-                        icon: "notifications"
-                        label: Translation.tr("Notifications")
-                        onActivated: root.openNotifications()
-                    }
-                    IslandActionButton {
-                        visible: root.islandConfig.actions?.mixer ?? true
-                        icon: "graphic_eq"
-                        label: Translation.tr("Mixer")
-                        onActivated: root.openMixer()
-                    }
-                    IslandActionButton {
-                        visible: root.islandConfig.actions?.theme ?? true
-                        icon: Appearance.m3colors.darkmode ? "light_mode" : "dark_mode"
-                        label: Appearance.m3colors.darkmode ? Translation.tr("Light") : Translation.tr("Dark")
-                        onActivated: root.toggleTheme()
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    IslandActionButton {
-                        icon: "keyboard_arrow_up"
-                        label: Translation.tr("Collapse")
-                        onActivated: root.close()
-                    }
-                }
-            }
-
-            ColumnLayout { // Control centre page
-                id: controlsPage
-                anchors {
-                    fill: parent
-                    margins: 10
-                }
-                spacing: 7
-                visible: root.controlsPage
-
-                RowLayout { // Header
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    StyledText {
-                        text: Translation.tr("CONTROLS")
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        font.letterSpacing: 1.4
-                        font.weight: Font.DemiBold
-                        color: Qt.rgba(1, 1, 1, 0.55)
-                    }
-
-                    Row { // Page dots
-                        Layout.alignment: Qt.AlignVCenter
-                        spacing: 4
-
-                        Rectangle {
-                            width: 14
-                            height: 3
-                            radius: 2
-                            color: !root.controlsPage ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(1, 1, 1, 0.22)
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -5
-                                onClicked: root.page = "media"
-                            }
-                        }
-                        Rectangle {
-                            width: 14
-                            height: 3
-                            radius: 2
-                            color: root.controlsPage ? Qt.rgba(1, 1, 1, 0.85) : Qt.rgba(1, 1, 1, 0.22)
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -5
-                                onClicked: root.page = "controls"
-                            }
-                        }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    MaterialSymbol {
-                        text: "keyboard_arrow_up"
-                        iconSize: 18
-                        color: Qt.rgba(1, 1, 1, 0.7)
-                        MouseArea {
-                            anchors.fill: parent
-                            anchors.margins: -6
-                            onClicked: root.close()
-                        }
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 5
-
-                    IslandToggle {
-                        icon: Network.wifiEnabled ? "wifi" : "wifi_off"
-                        label: Translation.tr("Wi-Fi")
-                        active: Network.wifiEnabled
-                        onActivated: Network.toggleWifi()
-                    }
-                    IslandToggle {
-                        icon: BluetoothStatus.connected ? "bluetooth_connected" : (BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled")
-                        label: Translation.tr("BT")
-                        active: BluetoothStatus.enabled
-                        onActivated: {
-                            if (Bluetooth.defaultAdapter)
-                                Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled;
-                        }
-                    }
-                    IslandToggle {
-                        icon: "bedtime"
-                        label: Translation.tr("Night")
-                        active: Hyprsunset.temperatureActive
-                        onActivated: Hyprsunset.toggleTemperature()
-                    }
-                    IslandToggle {
-                        icon: Notifications.silent ? "notifications_off" : "notifications"
-                        label: Translation.tr("DND")
-                        active: Notifications.silent
-                        onActivated: Notifications.silent = !Notifications.silent
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 5
-
-                    IslandToggle {
-                        icon: Appearance.m3colors.darkmode ? "dark_mode" : "light_mode"
-                        label: Appearance.m3colors.darkmode ? Translation.tr("Dark") : Translation.tr("Light")
-                        active: Appearance.m3colors.darkmode
-                        onActivated: MaterialThemeLoader.toggleLightDark()
-                    }
-                    IslandToggle {
-                        icon: (Audio.source?.audio?.muted ?? false) ? "mic_off" : "mic"
-                        label: Translation.tr("Mic")
-                        active: Audio.source?.audio?.muted ?? false
-                        onActivated: {
-                            if (Audio.source?.audio)
-                                Audio.source.audio.muted = !Audio.source.audio.muted;
-                        }
-                    }
-                    IslandToggle {
-                        icon: "notifications"
-                        label: Notifications.list.length > 0 ? String(Notifications.list.length) : Translation.tr("Inbox")
-                        active: false
-                        onActivated: root.openNotifications()
-                    }
-                    IslandToggle {
-                        icon: "tune"
-                        label: Translation.tr("Settings")
-                        active: false
-                        onActivated: root.openSettings()
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    IslandSlider {
-                        Layout.fillWidth: true
-                        value: root.brightnessMonitor?.brightness ?? 0
-                        icon: "brightness_6"
-                        onMoved: value => {
-                            root.brightnessMonitor?.setBrightness(value);
-                            if (Hyprsunset.gamma !== 100)
-                                Hyprsunset.setGamma(100);
-                        }
-                    }
-                    IslandSlider {
-                        Layout.fillWidth: true
-                        value: Audio.sink?.audio?.volume ?? 0
-                        icon: "volume_up"
-                        onMoved: value => {
-                            if (Audio.sink?.audio)
-                                Audio.sink.audio.volume = value;
-                        }
-                    }
-                }
+            IslandPanel {
+                id: islandPanel
+                anchors.fill: parent
+                anchors.margins: 10
+                player: root.activePlayer
+                lyricLines: root.lyricLines
+                lyricPlain: root.lyricPlain
+                lyricStatus: root.lyricStatus
+                currentLyricIndex: root.currentLyricIndex
+                playbackPosition: root.playbackPosition
+                trackLength: root.trackLength
+                brightnessMonitor: root.brightnessMonitor
+                page: root.page
+                onPageChanged: root.page = page
+                onCloseRequested: root.close()
+                onSettingsRequested: root.openSettings()
+                onMixerRequested: root.openMixer()
+                onThemeRequested: root.toggleTheme()
+                onNotificationsRequested: root.openNotifications()
             }
         }
     }

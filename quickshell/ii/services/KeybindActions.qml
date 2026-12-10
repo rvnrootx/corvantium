@@ -57,8 +57,10 @@ Singleton {
         };
 
         // Shell
-        add("sidebarLeft", "Shell", "Left sidebar", "SUPER + A",
+        add("sidebarLeft", "Shell", "Notepad panel", "SUPER + A",
             'hl.dsp.global("quickshell:sidebarLeftToggle")', "Shell: Toggle left sidebar");
+        add("askPanel", "Shell", "Brave Ask panel", "SUPER + O",
+            'hl.dsp.global("quickshell:askToggle")', "Shell: Toggle Brave Ask panel");
         add("sidebarRight", "Shell", "Right sidebar", "SUPER + N",
             'hl.dsp.global("quickshell:sidebarRightToggle")', "Shell: Toggle right sidebar");
         add("overview", "Shell", "Overview", "SUPER + Tab",

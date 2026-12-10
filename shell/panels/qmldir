@@ -3,3 +3,4 @@ ControlCenter 1.0 ControlCenter.qml
 NotificationCenter 1.0 NotificationCenter.qml
 Launcher 1.0 Launcher.qml
 SettingsApp 1.0 SettingsApp.qml
+NotepadSidebar 1.0 NotepadSidebar.qml

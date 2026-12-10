@@ -5,6 +5,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Io
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Widgets
@@ -24,9 +25,59 @@ Item {
     property bool showWifiDialog: false
     property bool notificationsCollapsed: false
 
+    property string pendingSessionAction: ""
+    property int sessionCountdown: 0
+    property string sessionStatus: SessionControl.status
+
     readonly property var brightnessMonitor: Brightness.getMonitorForScreen(root.QsWindow.window?.screen)
     readonly property color panelColor: ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, Appearance.m3colors.darkmode ? 0.055 : 0.04)
     readonly property color panelBorder: ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.08)
+
+    function armSessionAction(action) {
+        if (root.pendingSessionAction === action) {
+            root.runSessionAction(action);
+            return;
+        }
+        root.pendingSessionAction = action;
+        root.sessionCountdown = 5;
+        root.sessionStatus = "";
+    }
+
+    function cancelSessionAction() {
+        root.pendingSessionAction = "";
+        root.sessionCountdown = 0;
+        SessionControl.status = Translation.tr("Cancelled.");
+    }
+
+    function runSessionAction(action) {
+        root.pendingSessionAction = "";
+        root.sessionCountdown = 0;
+        if (action === "logout")
+            SessionControl.logout();
+        else if (action === "reboot")
+            SessionControl.reboot();
+        else if (action === "poweroff")
+            SessionControl.poweroff();
+    }
+
+    // (Process components moved to services/SessionControl.qml)
+
+    Timer {
+        id: sessionCountdownTimer
+        interval: 1000
+        repeat: true
+        running: root.pendingSessionAction !== ""
+        onTriggered: {
+            root.sessionCountdown -= 1;
+            if (root.sessionCountdown <= 0) {
+                sessionCountdownTimer.stop();
+                const action = root.pendingSessionAction;
+                if (action !== "")
+                    root.runSessionAction(action);
+            }
+        }
+    }
+
 
     Connections {
         target: GlobalStates
@@ -134,14 +185,17 @@ Item {
                 }
             }
 
-            RowLayout { // Connectivity cards beside the two sliders
+            Item { // Connectivity cards beside the two slider tiles
                 Layout.fillWidth: true
                 Layout.preferredHeight: 158
-                spacing: 10
+
+                readonly property int sliderCellWidth: 148
 
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.left: parent.left
+                    width: Math.max(120, parent.width - parent.sliderCellWidth - 10)
                     spacing: 10
 
                     ConnectivityCard {
@@ -174,11 +228,15 @@ Item {
                 }
 
                 RowLayout {
-                    Layout.preferredWidth: 150
-                    Layout.fillHeight: true
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.right: parent.right
+                    width: parent.sliderCellWidth
                     spacing: 8
 
                     CentreSlider {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
                         value: root.brightnessMonitor?.brightness ?? 0
                         icon: "brightness_6"
                         onMoved: value => {
@@ -189,11 +247,277 @@ Item {
                     }
 
                     CentreSlider {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
                         value: Audio.sink?.audio?.volume ?? 0
                         icon: "volume_up"
                         onMoved: value => {
                             if (Audio.sink?.audio)
                                 Audio.sink.audio.volume = value;
+                        }
+                    }
+                }
+            }
+
+            Rectangle { // Keep awake
+                Layout.fillWidth: true
+                implicitHeight: keepAwakeColumn.implicitHeight + 22
+                radius: 16
+                color: root.panelColor
+                border.width: 1
+                border.color: root.panelBorder
+
+                ColumnLayout {
+                    id: keepAwakeColumn
+                    anchors {
+                        fill: parent
+                        margins: 12
+                    }
+                    spacing: 9
+
+                    RowLayout { // Header and state
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        MaterialSymbol {
+                            text: "timer"
+                            iconSize: 17
+                            color: KeepAwake.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                        }
+                        StyledText {
+                            text: Translation.tr("Keep awake")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.Medium
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        Item { Layout.fillWidth: true }
+                        StyledText {
+                            text: KeepAwake.label
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.family: Appearance.font.family.monospace
+                            color: KeepAwake.active ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                        }
+                    }
+
+                    RowLayout { // Four choices
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: [
+                                { "label": "15 min", "minutes": 15 },
+                                { "label": "30 min", "minutes": 30 },
+                                { "label": "1 hour", "minutes": 60 },
+                                { "label": Translation.tr("Always"), "minutes": -1 }
+                            ]
+
+                            ChoicePill {
+                                selected: KeepAwake.active && KeepAwake.minutes === modelData.minutes
+                                onActivated: KeepAwake.setChoice(modelData.minutes)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { // Power profiles
+                Layout.fillWidth: true
+                visible: PowerProfiles.available
+                implicitHeight: powerColumn.implicitHeight + 22
+                radius: 16
+                color: root.panelColor
+                border.width: 1
+                border.color: root.panelBorder
+
+                ColumnLayout {
+                    id: powerColumn
+                    anchors {
+                        fill: parent
+                        margins: 12
+                    }
+                    spacing: 9
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        MaterialSymbol {
+                            text: "bolt"
+                            iconSize: 17
+                            color: Appearance.colors.colSubtext
+                        }
+                        StyledText {
+                            text: Translation.tr("Power profile")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.Medium
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        Item { Layout.fillWidth: true }
+                        StyledText {
+                            text: PowerProfiles.label(PowerProfiles.current)
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.family: Appearance.font.family.monospace
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: PowerProfiles.profiles
+
+                            ChoicePill {
+                                selected: PowerProfiles.current === modelData.id
+                                onActivated: PowerProfiles.setProfile(modelData.id)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { // Session control
+                Layout.fillWidth: true
+                visible: (Config.options.sidebar.sessionControls?.enable ?? true)
+                implicitHeight: sessionColumn.implicitHeight + 22
+                radius: 16
+                color: root.panelColor
+                border.width: 1
+                border.color: root.panelBorder
+
+                ColumnLayout {
+                    id: sessionColumn
+                    anchors {
+                        fill: parent
+                        margins: 12
+                    }
+                    spacing: 9
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        MaterialSymbol {
+                            text: "power_settings_new"
+                            iconSize: 17
+                            color: Appearance.colors.colSubtext
+                        }
+                        StyledText {
+                            text: Translation.tr("Session")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.Medium
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        Item { Layout.fillWidth: true }
+                        StyledText {
+                            visible: root.sessionStatus !== ""
+                            text: root.sessionStatus
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colSubtext
+                            elide: Text.ElideRight
+                            Layout.maximumWidth: 160
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: [
+                                { "id": "logout", "label": Translation.tr("Logout"), "icon": "logout" },
+                                { "id": "reboot", "label": Translation.tr("Reboot"), "icon": "restart_alt" },
+                                { "id": "poweroff", "label": Translation.tr("Power off"), "icon": "power_settings_new" }
+                            ]
+
+                            Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 44
+                                radius: 10
+                                color: root.pendingSessionAction === modelData.id
+                                    ? ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.22)
+                                    : (sessionButtonHover.hovered
+                                        ? ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.10)
+                                        : root.panelColor)
+                                border.width: 1
+                                border.color: root.pendingSessionAction === modelData.id
+                                    ? ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.45)
+                                    : root.panelBorder
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    spacing: 2
+
+                                    MaterialSymbol {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: modelData.icon
+                                        iconSize: 16
+                                        color: root.pendingSessionAction === modelData.id
+                                            ? Appearance.colors.colPrimary
+                                            : Appearance.colors.colSubtext
+                                    }
+                                    StyledText {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: root.pendingSessionAction === modelData.id
+                                            ? (Translation.tr("Confirm") + " " + root.sessionCountdown + "s")
+                                            : modelData.label
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        color: root.pendingSessionAction === modelData.id
+                                            ? Appearance.colors.colPrimary
+                                            : Appearance.colors.colOnLayer0
+                                    }
+                                }
+
+                                HoverHandler {
+                                    id: sessionButtonHover
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.armSessionAction(modelData.id)
+                                }
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: root.pendingSessionAction !== ""
+                        spacing: 8
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("Click the button again or wait %1 s. Cancel to stop.").arg(root.sessionCountdown)
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colSubtext
+                            wrapMode: Text.WordWrap
+                        }
+                        Rectangle {
+                            implicitWidth: 74
+                            implicitHeight: 26
+                            radius: 8
+                            color: cancelHover.hovered
+                                ? ColorUtils.applyAlpha(Appearance.colors.colError, 0.16)
+                                : ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.06)
+                            border.width: 1
+                            border.color: ColorUtils.applyAlpha(Appearance.colors.colError, 0.35)
+
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: Translation.tr("Cancel")
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colError
+                            }
+                            HoverHandler {
+                                id: cancelHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: root.cancelSessionAction()
+                            }
                         }
                     }
                 }
@@ -570,6 +894,7 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     text: card.label
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.Medium
@@ -592,67 +917,126 @@ Item {
         }
     }
 
-    component CentreSlider: Item {
+    component ChoicePill: Rectangle {
+        id: awakeChoice
+        required property var modelData
+
+        property bool selected: false
+        signal activated
+
+        Layout.fillWidth: true
+        implicitHeight: 28
+        radius: 9
+        color: awakeChoice.selected
+            ? ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.18)
+            : ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.05)
+        border.width: 1
+        border.color: awakeChoice.selected
+            ? ColorUtils.applyAlpha(Appearance.colors.colPrimary, 0.38)
+            : root.panelBorder
+
+        StyledText {
+            anchors.centerIn: parent
+            text: awakeChoice.modelData.label
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            font.weight: awakeChoice.selected ? Font.Medium : Font.Normal
+            color: awakeChoice.selected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+        }
+
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: awakeChoice.activated()
+        }
+    }
+
+    // One tile: icon, vertical slider and value on a single card of the panel colour.
+    component CentreSlider: Rectangle {
         id: slider
         property real value: 0
         property string icon: ""
         signal moved(real value)
 
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        implicitWidth: 62
-
         readonly property real fraction: Math.max(0, Math.min(1, slider.value))
+        readonly property bool dragging: sliderDrag.pressed
 
+        radius: 16
+        color: root.panelColor
+        border.width: 1
+        border.color: root.panelBorder
+        clip: true
+
+        readonly property real trackLength: Math.max(0, height - 74)
+
+        // Slider track
         Rectangle {
-            id: sliderTrack
-            anchors.fill: parent
-            radius: 18
-            color: root.panelColor
-            border.width: 1
-            border.color: root.panelBorder
-            clip: true
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 37
+            width: 4
+            height: slider.trackLength
+            radius: 2
+            color: ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.10)
+        }
 
-            Rectangle {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    bottom: parent.bottom
-                }
-                height: parent.height * slider.fraction
-                color: ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.92)
+        // Slider fill, from the bottom up
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 37
+            width: 4
+            height: slider.trackLength * slider.fraction
+            radius: 2
+            color: Appearance.colors.colPrimary
 
-                Behavior on height {
-                    enabled: !sliderDrag.pressed
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
+            Behavior on height {
+                enabled: !slider.dragging
+                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
+            }
+        }
+
+        // Handle
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: Math.max(0, slider.height - 39 - slider.trackLength * slider.fraction)
+            width: 18
+            height: 4
+            radius: 2
+            color: Appearance.colors.colPrimary
+
+            Behavior on y {
+                enabled: !slider.dragging
+                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
         }
 
         StyledText {
             anchors {
                 top: parent.top
-                topMargin: 10
+                topMargin: 8
                 horizontalCenter: parent.horizontalCenter
             }
-            z: 2
+            width: Math.max(0, parent.width - 12)
+            horizontalAlignment: Text.AlignHCenter
             text: Math.round(slider.fraction * 100) + "%"
             font.pixelSize: Appearance.font.pixelSize.smallest
             font.family: Appearance.font.family.monospace
             font.weight: Font.Medium
-            color: slider.fraction > 0.82 ? Appearance.m3colors.m3background : Appearance.colors.colSubtext
+            color: Appearance.colors.colOnLayer0
         }
 
         MaterialSymbol {
             anchors {
                 bottom: parent.bottom
-                bottomMargin: 12
+                bottomMargin: 10
                 horizontalCenter: parent.horizontalCenter
             }
-            z: 2
             text: slider.icon
             iconSize: 18
-            color: slider.fraction > 0.28 ? Appearance.m3colors.m3background : Appearance.colors.colSubtext
+            color: Appearance.colors.colSubtext
         }
 
         MouseArea {
@@ -662,7 +1046,9 @@ Item {
             cursorShape: Qt.PointingHandCursor
 
             function emitAt(y) {
-                const next = 1 - Math.max(0, Math.min(1, y / Math.max(1, slider.height)));
+                const padding = 37;
+                const usable = Math.max(1, slider.height - padding * 2);
+                const next = 1 - Math.max(0, Math.min(1, (y - padding) / usable));
                 slider.moved(next);
             }
 

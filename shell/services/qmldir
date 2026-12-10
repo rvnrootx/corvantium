@@ -10,3 +10,5 @@ singleton Apps 1.0 Apps.qml
 singleton Spectrum 1.0 Spectrum.qml
 singleton Wallpaper 1.0 Wallpaper.qml
 singleton Windows 1.0 Windows.qml
+singleton Countdown 1.0 Countdown.qml
+singleton Ask 1.0 Ask.qml
