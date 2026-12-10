@@ -27,7 +27,7 @@ Singleton {
 
     Process {
         id: logoutProc
-        command: ["hyprctl", "dispatch", "exit"]
+        command: ["bash", "-c", "nohup corvantium-logout >/dev/null 2>&1 &"]
         stdout: StdioCollector { onStreamFinished: logoutProc.out = text }
         stderr: StdioCollector { onStreamFinished: logoutProc.err = text }
         property string out: ""
