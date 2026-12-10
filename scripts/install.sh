@@ -202,8 +202,7 @@ install_user_files() {
         # missing, truncated or half-written config (which shows up as the red
         # "cannot open main.lua" error banner).
         local staged="$dest.corvantium-new.$$"
-        install -D -m 0644 -- "$src" "$staged"
-        case "${sources[$i]}" in scripts/*) chmod 0755 "$staged" ;; esac
+        install -D -m "$(stat -c '%a' "$src")" -- "$src" "$staged"
         mv -f -- "$staged" "$dest"
         grep -Fxq -- "$dest" "$manifest" || printf '%s\n' "$dest" >> "$manifest"
     done
