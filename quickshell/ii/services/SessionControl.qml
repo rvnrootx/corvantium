@@ -27,7 +27,7 @@ Singleton {
 
     Process {
         id: logoutProc
-        command: ["hyprctl", "eval", "hl.dsp.exit()"]
+        command: ["hyprctl", "dispatch", "exit"]
         stdout: StdioCollector { onStreamFinished: logoutProc.out = text }
         stderr: StdioCollector { onStreamFinished: logoutProc.err = text }
         property string out: ""
