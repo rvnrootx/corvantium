@@ -284,18 +284,6 @@ ContentPage {
             title: Translation.tr("Cookie clock settings")
 
             ConfigSwitch {
-                buttonIcon: "wand_stars"
-                text: Translation.tr("Auto styling with AI")
-                checked: Config.options.background.widgets.clock.cookie.aiStyling
-                onCheckedChanged: {
-                    Config.options.background.widgets.clock.cookie.aiStyling = checked;
-                }
-                StyledToolTip {
-                    text: Translation.tr("Uses AI to categorize the wallpaper then picks a preset based on it.\nYou'll need to set an AI API key on the left sidebar first.\nImages are downscaled for performance, but just to be safe,\ndo not select wallpapers with sensitive information.")
-                }
-            }
-
-            ConfigSwitch {
                 buttonIcon: "airwave"
                 text: Translation.tr("Use old sine wave cookie implementation")
                 checked: Config.options.background.widgets.clock.cookie.useSineCookie

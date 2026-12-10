@@ -37,16 +37,6 @@ SgPage {
         }
 
         SgRow {
-            label: "AI features"
-            description: "AI API calls: chat, translation and wallpaper categorising"
-
-            SgToggle {
-                checked: Config.options.policies.ai !== 0
-                onToggled: Config.options.policies.ai = checked ? 1 : 0
-            }
-        }
-
-        SgRow {
             label: "Online lyrics"
             description: "Looks up synced lyrics for the playing track"
 
@@ -115,7 +105,6 @@ SgPage {
                 + "• Shazam — audio fingerprint, only when you press the recognise button\n"
                 + "• Lyrics provider — only when online lyrics is on\n"
                 + "• Google Lens — only when you pick the Lens action after a snip\n"
-                + "• AI API — only when AI features are on and you use them\n\n"
                 + "Hyprland and Quickshell themselves send nothing. Random-wallpaper scripts only run when you bind them."
             wrapMode: Text.WordWrap
             font.pixelSize: Appearance.font.pixelSize.smaller
