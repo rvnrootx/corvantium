@@ -69,6 +69,9 @@ Singleton {
         id: generatedTranslationFileView
         translationsDir: root.generatedTranslationsDir
         languageCode: root.languageCode
+        // Only read a generated file that the scanner found. Otherwise the
+        // FileView logs a warning for the absent file on every start.
+        available: root.availableGeneratedLanguages.includes(root.languageCode)
         onContentLoaded: (data) => {
             root.generatedTranslations = data;
             root.isLoading = false;
@@ -119,14 +122,22 @@ Singleton {
         id: translationReader
         required property string translationsDir
         property string languageCode: root.languageCode
+        property bool available: true
         signal contentLoaded(var data)
 
         function reread() { // Proper reload in case the file was incorrect before
+            if (!translationReader.available) {
+                translationReader.path = "";
+                translationReader.contentLoaded({});
+                return;
+            }
             translationReader.path = "";
             translationReader.path = `${translationReader.translationsDir}/${translationReader.languageCode}.json`;
             translationReader.reload();
         }
         path: ""
+
+        onAvailableChanged: if (translationReader.available) translationReader.reread()
 
         onLoaded: {
             var textContent = "";

@@ -46,6 +46,18 @@ Singleton {
         return !!(/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(entry))
     }
 
+    // cliphist needs its binary, wl-clipboard and its database. A fresh home
+    // has no database until the first copy, and cliphist then exits with
+    // "opening db: please store something first". Skip quietly in that case;
+    // the next refresh tries again, so history appears after the first copy.
+    readonly property string availabilityGuard: {
+        const db = `${FileUtils.trimFileProtocol(Directories.cache)}/cliphist/db`
+        return `[ -s '${db}' ] || exit 0; `
+            + `command -v ${root.cliphistBinary} >/dev/null 2>&1 || exit 0; `
+            + `command -v wl-copy >/dev/null 2>&1 || exit 0; `
+            + `command -v wl-paste >/dev/null 2>&1 || exit 0; `
+    }
+
     function refresh() {
         readProc.buffer = []
         readProc.running = true
@@ -130,7 +142,7 @@ Singleton {
         id: readProc
         property list<string> buffer: []
 
-        command: [root.cliphistBinary, "list"]
+        command: ["bash", "-c", `${root.availabilityGuard} exec ${root.cliphistBinary} list`]
 
         stdout: SplitParser {
             onRead: (line) => {

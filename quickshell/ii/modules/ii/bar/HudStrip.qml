@@ -22,8 +22,19 @@ Item {
     function setExpanded(value) {
         GlobalStates.hudExpanded = value;
     }
-    // Exposed so the bar window can grow its input region while the card is open
-    property alias detailMaskItem: detailCard
+    // Exposed so the bar window can grow its input region while the card is open.
+    // A Region only reads an item's geometry, never its opacity or visibility, so
+    // the closed card must report an empty rectangle or it keeps swallowing
+    // clicks on the window underneath it.
+    property alias detailMaskItem: detailMask
+    Item {
+        id: detailMask
+        visible: false
+        x: detailCard.x
+        y: detailCard.y
+        width: (root.expanded && root.visible) ? detailCard.width : 0
+        height: (root.expanded && root.visible) ? detailCard.implicitHeight : 0
+    }
 
     function pad(value) {
         const text = String(Math.round(value));

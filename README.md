@@ -2,182 +2,219 @@
 
 **A signal-led Hyprland desktop.**
 
-Corvantium pairs Hyprland with a compact Quickshell bar and small, connected control panels. A live workspace field, synchronized lyrics, Wi-Fi rates, Bluetooth devices, audio, weather, and time sit in a single glanceable surface. True-black glass, larger Iosevka typography, and a warm ember signal give the desktop its own visual language.
+Corvantium is a Hyprland setup with a Quickshell bar. The bar is a dark glass
+strip with a dynamic island in the middle, a live CPU/RAM/FPS readout on the
+left, and workspaces, clock, battery, tray and status icons around it. Panels
+open under the bar, and the control centre collects Wi-Fi, Bluetooth, sound,
+night light and power in one place.
 
-The bar keeps its workspace constellation between the clock and connectivity controls. Selecting a control opens a concise panel anchored directly beneath it. The interface favors instant response and clear typography over decorative motion.
+Night light uses Hyprland's own `hyprsunset` backend, so the warmth is a real
+colour temperature and not an overlay.
 
-## What it includes
+## What is in the repository
 
-| Feature | Corvantium implementation |
+| Path | Installs to |
 | --- | --- |
-| Backdrop | Active wallpaper shows through the transparent shell, with faint original orbital accents |
-| Wallpaper picker | Super+Shift+W or the quick overlay lists images in Pictures and Wallpapers, then applies them through swww or hyprpaper |
-| Separate session | Starts the installed Hyprland executable with ~/.config/corvantium/hyprland/main.lua; optional login entry named **Hyprland Corvantium** |
-| Top panel | Translucent bar with a Field workspace constellation between the clock and Wi-Fi, track and lyric, keyboard layout, battery, and weather |
-| Connectivity | Wi-Fi controls and live receive/transmit rates; Bluetooth power, scan, pair, connect, disconnect, forget, and battery status |
-| Audio mixer | Quickshell PipeWire integration for output/input/stream listing, volume, mute, and preferred default routes |
-| Calendar and weather | Local calendar navigation, local time, hourly outlook, current conditions and details; Open-Meteo, opt-in city, cache and offline state |
-| Media | A compact lyrics-only popup with MPRIS track context, playback-synchronized LRCLIB lyrics, automatic current-line follow, plain-lyrics fallback, and manual timing offset |
-| Hardware | Brightness hotkeys when brightnessctl has a backlight; camera toggle only when V4L2 reports a privacy control |
-| Typeface | Iosevka Nerd Font across Corvantium’s bar, panels, and included Kitty profile |
-| Terminal | Corvantium Kitty dimensions and colors, plus a small session-specific Zsh prompt that avoids broken system plugin paths |
-| Session | Corvantium files install under ~/.config/corvantium and can be selected from the login screen |
+| `hypr/` | `~/.config/hypr` |
+| `quickshell/ii/` | `~/.config/quickshell/ii` (the Quickshell bar) |
+| `scripts/corvantium-*`, `scripts/dots-corvantium-session` | `~/.config/corvantium/scripts` |
+| `hyprland/main.lua`, `hyprland/overrides.lua` | `~/.config/corvantium/hyprland` |
+| `launcher/*.ini` | `~/.config/corvantium/launcher` |
+| `defaults/illogical-impulse-config.json` | `~/.config/illogical-impulse/config.json` (only when missing) |
+| — | `~/.local/bin/{corvantium-session,dots-corvantium-session,corvantium-launch,corvantium-hardware,corvantium-clipboard}` (symlinks) |
+| `session/corvantium.desktop` | only with `--register-session` |
 
-### Screenshots
-
-![Corvantium desktop bar](docs/images/corvantium-bar.png)
-
-![Corvantium calendar and weather panel](docs/images/corvantium-calendar.png)
-
-The project targets Hyprland 0.55+ and Quickshell 0.3+. Hyprland 0.55 moved new configuration to Lua; Corvantium rejects older Hyprland versions instead of supplying a mismatched config. The desktop is hardware-agnostic within the installed Wayland/Hyprland stack: it does not install or change GPU drivers or use vendor-only flags.
-
-## Legacy shell
-
-The original Corvantium QML shell now lives in `legacy/shell/`. It is not
-installed or started by default; the session uses `quickshell/ii` instead. Keep
-it for reference or restore it manually if you want the old bar.
-
-## Switching sessions
-
-Corvantium uses the installed Hyprland executable with its own session profile. Log out and select **Hyprland Corvantium** in SDDM to start it; select another installed session to return. Switching sessions happens at the login screen.
-
-## Install
-
-The installer defaults to a dry run. It never installs packages, changes the default session, or modifies another desktop's config.
-
-    ./scripts/install.sh
-    ./scripts/install.sh --install
-
-The install step checks Hyprland, Quickshell, and Python, prints planned destinations, asks before writing, and backs up exact files it replaces. User-edited shell/settings.json is preserved on upgrades. Managed files and launch links are restricted to Corvantium's config directory and ~/.local/bin.
-
-Register a separately selectable **Hyprland Corvantium** entry when you choose to:
-
-    ./scripts/install.sh --install --register-session
-
-    The installer asks before copying Corvantium's files, then asks again before creating the **Hyprland Corvantium** entry at `/usr/share/wayland-sessions/hyprland-corvantium.desktop`. It uses sudo only for that entry, keeps a backup only if that exact path already exists, and does not replace existing session entries or change the default session.
-
-Uninstall removes only paths recorded in Corvantium's own install manifest. Modified `shell/settings.json` is kept as user data. Restore other files that existed before installation with:
-
-    ./scripts/install.sh --uninstall --restore
-
-Remove the SDDM entry separately:
-
-    ./scripts/install.sh --remove-session
-
-To remove the session entry and restore an entry that Corvantium previously backed up, combine `--remove-session --restore`.
-
-The installer keeps user settings and installs only the listed Corvantium-owned paths. SDDM registration remains an explicit opt-in.
+`legacy/shell/` is the first Corvantium shell. Nothing installs or starts it.
 
 ## Dependencies
 
 Required:
 
-- Hyprland 0.55 or newer
-- Quickshell 0.3 or newer, built with PipeWire and MPRIS modules
+- Hyprland 0.55 or newer (the config is Lua)
+- Quickshell 0.3 or newer, built with the PipeWire, MPRIS, Bluetooth and
+  UPower modules
 - Python 3
-- PipeWire and WirePlumber for audio devices and streams
+- PipeWire and WirePlumber
+- NetworkManager, BlueZ and UPower for Wi-Fi, Bluetooth and battery
 
-Recommended or optional:
+Fonts and icons the bar needs:
 
-- SDDM for the separately selectable graphical session
-- NetworkManager for the network indicator; BlueZ for Bluetooth; UPower for battery reporting
-- NetworkManager Wi-Fi support through Quickshell for scanning, SSID/signal display, saved networks, and protected network joins
-- cliphist and wl-clipboard for clipboard history (the panel needs both)
-- ydotool (with `ydotoold` running) or wtype to paste an entry into the focused window; without either, entries are copied only
-- fuzzel, wofi, or rofi for application search
-- A terminal (kitty, foot, ghostty, alacritty, wezterm, or konsole)
-- Iosevka Nerd Font for Corvantium’s intended typography; other installed fonts remain usable as fallbacks
-- grim and slurp for Corvantium's native region capture; hyprshot, Flameshot, or Spectacle are fallbacks
-- A file manager (dolphin, thunar, nautilus, nemo, or pcmanfm)
-- wpctl, playerctl, brightnessctl, v4l2-ctl, notify-send, and xdg-open for optional controls/fallbacks
-- hyprshutdown for a graceful session exit (Ctrl+Alt+Delete falls back to `hyprctl dispatch exit` if it is unavailable)
-
-Missing optional apps and devices leave a fallback/unavailable state; the installer does not run a package manager.
-
-## Hardware compatibility and known limits
-
-| Capability | Backend and behavior |
+| Need | Arch package |
 | --- | --- |
-| GPU / display | Uses the installed Hyprland Wayland stack without vendor flags or driver changes; monitor placement and scale remain user-configurable in the Corvantium Lua profile. |
-| Audio | Quickshell's PipeWire service exposes available nodes. A missing/disconnected endpoint shows an unavailable state; default routing depends on PipeWire/WirePlumber support. |
-| Battery | UPower status appears when a supported device is present; desktop systems may show AC or unavailable. |
-| Brightness | `brightnessctl` acts only when it sees a backlight class device; external-display DDC brightness is not implemented. |
-| Camera privacy | Toggle is offered only when `v4l2-ctl` reports a writable `privacy` control. Otherwise use the device's physical shutter, hardware key, or firmware controls. |
-| SDDM | Session entry registration and removal are explicit. Actual session switching depends on the installed SDDM/Wayland setup and was not exercised in this sandbox. |
+| Iosevka Nerd Font | `ttf-iosevka-nerd` |
+| Noto Sans | `noto-fonts` |
+| Papirus icon theme | `papirus-icon-theme` |
 
-Hardware-specific behavior depends on the devices and services available in the running session. The live bar and session profile are being checked in the active Corvantium desktop; SDDM switching depends on the installed display manager.
+Recommended tools:
 
-## Configure and privacy
+| Need | Arch package |
+| --- | --- |
+| Night light (`hyprsunset`) | `hyprsunset` |
+| Clipboard history (Super+V) | `cliphist`, `wl-clipboard` |
+| Power profiles (`powerprofilesctl`) | `power-profiles-daemon` |
+| Island waveform, media keys | `cava`, `playerctl` |
+| Application search | `fuzzel` or `wofi` |
+| Volume, brightness, notifications | `wpctl` (`wireplumber`), `brightnessctl`, `libnotify` |
+| Screenshots, colour picker, OCR | `grim`, `slurp`, `hyprpicker`, `tesseract` |
 
-Edit `~/.config/corvantium/shell/settings.json` after installation. Set `weather_location` to a city to enable weather, `temperature_unit` to `celsius` or `fahrenheit`, `time_format` to `24h` or `12h`, and `show_weather` to `false` to hide/disable it. Corvantium does not request GPS or upload precise device location. When weather is enabled, the city is sent to Open-Meteo's geocoding API, and the returned coordinates are used for the forecast API. Forecasts are cached locally and may be shown offline. Open-Meteo's free service is for non-commercial use; its data is published under CC BY 4.0 and the dashboard links to the provider for attribution.
+Without `hyprsunset` the control-centre night-light tile hides itself. Without
+`cliphist` or `wl-clipboard` the clipboard list stays empty. Without
+`power-profiles-daemon` or `tlp` the power profile switch is unavailable.
+- `grim`, `slurp` for screenshots; `tesseract` for OCR; `hyprpicker` for the
+  colour picker
+- `brightnessctl`, `wpctl`, `notify-send`, `xdg-open`
+- A Nerd Font is also needed for the tray and the workspace icons
 
-The optional `applications` map accepts command names for `launcher`, `terminal`, `file_manager`, and `browser`. Empty values use the built-in installed-app detection order.
+On Arch, this one command installs all of them:
 
-Open **Corvantium Settings** from the gear in the dock, the gear in the dynamic island, or `Super + ,`. It covers the compositor options people actually change (gaps, border width and colours, rounding, window opacity, blur, pointer speed, keyboard layout) and the shell's own preferences (dock, island, motion, clock). Compositor changes are written to `~/.config/corvantium/hyprland/overrides.lua` and applied with `hyprctl reload`; shell preferences are written to `shell/settings.json` and take effect immediately.
+    sudo pacman -S hyprland quickshell python pipewire wireplumber \
+        networkmanager bluez bluez-utils upower libnotify \
+        ttf-iosevka-nerd noto-fonts papirus-icon-theme \
+        hyprsunset cliphist wl-clipboard power-profiles-daemon \
+        cava playerctl fuzzel grim slurp brightnessctl
 
-Windows move with `Super + left-drag` and resize with `Super + right-drag`. Dragging a window edge also resizes, with a widened grab area. System settings apps open as a centred floating sheet instead of tiling at full size.
+`ttf-iosevka-nerd`, `hyprsunset`, `power-profiles-daemon` and `cliphist` are in
+the Arch extra repository. If `pacman` cannot find one, it is in the AUR.
+Package names differ on other distributions: use the project names in the
+tables above. The installer never runs a package manager.
 
-Right-click empty desktop or workspace space for a context menu with **Change wallpaper**, Corvantium Settings and a terminal. Wallpapers are drawn by the shell itself, so no swww or hyprpaper daemon is required, and the accent pair is sampled from the selected image.
+## Install
 
-The dock auto-hides by default: it slides in when the pointer reaches the bottom edge and parks again 700 ms after the pointer leaves. Set `dock_autohide` to `false`, or `dock_enabled` to `false`, to keep it out of the way entirely.
+Clone the repository and run the installer. It is a dry run by default:
 
-The optional `clipboard` map controls capture and paste: `enabled` turns capture off, `capture_images` skips images, `filter_secrets` drops private keys and clipboard entries that announce a password-manager hint, `max_text_kb` caps captured text, `list_limit` bounds how many rows the panel loads, `paste_shortcut` forces `ctrl+v`, `ctrl+shift+v`, or `shift+insert` (default `auto`, which uses the terminal variant for terminal windows), and `paste_backend` forces `ydotool`, `wtype`, `hyprland`, or `none` (default `auto`). Clipboard data stays in cliphist's cache plus a small pinned store under `~/.local/state/corvantium/clipboard`; nothing leaves the machine.
+    git clone <repository-url> corvantium
+    cd corvantium
+    ./scripts/install.sh              # dry run: lists every destination
+    ./scripts/install.sh --install    # asks once, then writes the files
 
-When a track changes, title, artist, album, and duration are sent to LRCLIB for a lyrics lookup. Lookups are paced and results are cached locally. A search link is offered when there is no synced match or the service cannot be reached. Lyrics are not bundled in the repository.
+The installer checks Hyprland, Quickshell and Python, warns about missing fonts,
+icons and optional programs, and then asks before it writes. It backs up files
+it replaces under `~/.local/state/corvantium`.
 
-Camera privacy controls are not universal. Corvantium only attempts a physical toggle when a V4L2 device reports a privacy control; it does not claim that an app permission or UI state disables a camera. It does not configure passwordless sudo. Brightness changes are skipped when no backlight device is detected.
+Add the login entry (this one step needs `sudo`, and it asks again):
+
+    ./scripts/install.sh --install --register-session
+
+This writes `/usr/share/wayland-sessions/hyprland-corvantium.desktop` with
+`Exec=<your home>/.local/bin/dots-corvantium-session`. It never changes the
+default session.
+
+Older installs used the name `hyprland-dots-corvantium.desktop`. Two entries
+confuse the login screen, so the installer removes the old one in the same
+step. If it cannot, it prints the command. Run that command by hand:
+
+    sudo rm -f /usr/share/wayland-sessions/hyprland-dots-corvantium.desktop
+
+Then check that one Corvantium entry remains:
+
+    ls /usr/share/wayland-sessions | grep corvantium
+
+Uninstall removes only the paths in the install manifest:
+
+    ./scripts/install.sh --uninstall
+    ./scripts/install.sh --remove-session
+
+## First launch
+
+Log out, then choose **Hyprland Corvantium** in your display manager. Without a
+display manager entry, start the same session from a tty:
+
+    ~/.local/bin/dots-corvantium-session
+
+The launcher starts Hyprland with `~/.config/hypr/hyprland.lua`. Hyprland then
+starts the bar with `qs -c ii`. The launcher stops `swaync` for this session so
+the bar can own notifications.
+
+The bar writes `~/.config/illogical-impulse/config.json` on first start. The
+installer writes a Corvantium default there first, so a new user gets the
+Corvantium look (island, spacing, fonts, transparency) straight away. An
+existing file is never overwritten.
+
+Turn on online features in `~/.config/illogical-impulse/config.json` only if you
+want them; they ship off:
+
+- `bar.weather.enable` and `privacy.onlineWeather` — weather, needs
+  `bar.weather.city`
+- `privacy.onlineLyrics` — lyrics lookup for the island
+
+## Log out
+
+| Action | How |
+| --- | --- |
+| Log out | `Ctrl+Super+Delete`, or the power button in the control centre |
+| Power menu | `Ctrl+Alt+Delete` |
+| Restart the bar | `Ctrl+Super+R` |
+
+Logging out ends the session; the display manager returns.
 
 ## Keybindings
 
 | Keys | Action |
 | --- | --- |
-| Super tap | Application search |
-| Super+Space | Search fallback |
-| Super+G | Control centre |
+| Super (tap) | Application search |
 | Super+Tab | Workspace overview |
-| Super+N | Notification centre |
-| Super+Escape | Dismiss any open surface |
-| Super+/ | Searchable keybinding guide |
-| Super+1 … Super+0 | Switch workspaces 1–10 |
-| Super+Shift+1 … Super+Shift+0 | Move the focused window to workspaces 1–10 |
-| Super+arrows / Super+Shift+arrows | Focus / move windows |
-| Super+Ctrl+Left / Right | Previous / next workspace |
+| Super+A | Left sidebar |
+| Super+N | Right sidebar (notifications, calendar) |
+| Super+G | Widget overlay / control centre |
+| Super+M | Media controls |
+| Super+I | Settings app |
+| Super+Escape | Close the top panel |
+| Super+J | Show or hide the bar |
+| Ctrl+Super+N | Night light on/off |
+| Ctrl+Super+T | Wallpaper picker; Ctrl+Super+Alt+T random wallpaper |
+| Ctrl+Super+Shift+D | Light / dark mode |
+| Super+1…0 | Switch workspace |
+| Super+Shift+1…0 | Move window to workspace |
+| Super+arrows | Focus window |
 | Super+E / Super+W / Super+Return | File manager / browser / terminal |
-| Super+Shift+A / X | Circle to Search a selected screen region in the default browser / copy recognized screen text |
-| Super+Shift+W | Choose and apply a wallpaper |
-| Print Screen | Select a region and save a timestamped screenshot under Pictures/Screenshots |
-| Super+Shift+S | Copy a selected screenshot region |
-| Super+Shift+G | Recognize music from system audio (requires `songrec` and PulseAudio compatibility) |
-| Super+V | Clipboard history panel: search, pin, delete, clear, copy and paste |
-| Super+J / Super+M | Hide/show top bar / toggle media panel |
-| Super+Q | Close focused window |
-| Super+D / Super+F / Super+Alt+Space | Maximize / fullscreen / toggle floating |
-| Super+Shift+M | Toggle audio mute |
-| Ctrl+Alt+Delete | End Corvantium and return to the session selector |
-| Media keys | MPRIS play/pause, previous, next |
-| Volume and mic keys | PipeWire/WirePlumber output and source mute/volume |
-| Brightness keys | Change supported backlight brightness |
-| Super+Shift+C | Toggle a detected V4L2 physical privacy control |
+| Super+Q | Close window |
+| Super+D / Super+F / Super+Alt+Space | Maximise / fullscreen / float |
+| Super+V | Clipboard history |
+| Super+Shift+S / Super+Shift+X | Screen snip / text recognition |
+| Super+/ | Searchable keybinding list |
+| Print, Ctrl+Print | Screenshot to clipboard, screenshot to file |
+| Media and volume keys | MPRIS play/pause and PipeWire volume |
+
+The full list is in `hypr/hyprland/keybinds.lua`.
+
+## Configure
+
+- Bar, island, colours, fonts and layout: the settings app (`Super+I`), or
+  `~/.config/illogical-impulse/config.json`.
+- Compositor: `~/.config/hypr/hyprland/` in this repository, then
+  `./scripts/install.sh --install` again and `hyprctl reload`.
+- Local changes that must survive an update belong in `~/.config/hypr/custom/`
+  (the config reads `custom/variables.lua`, `custom/general.lua` and the other
+  custom files when they exist).
 
 ## Validation
 
+    bash -n scripts/*.sh scripts/corvantium-* scripts/dots-corvantium-session
     python3 -m unittest discover -s tests -v
-    python3 -m py_compile shell/services/*.py
-    bash -n scripts/*.sh scripts/corvantium-*
-    git diff --check
     bash scripts/verify-qmllint.sh
-    CORVANTIUM_CONFIG_CHECK=1 Hyprland --verify-config --config hyprland/main.lua
+    git diff --check
 
-The static checks do not prove behavior on every audio device, player, camera, monitor, or SDDM setup. The lint helper checks every shell module against the installed Quickshell types; stock `qmllint` cannot resolve Quickshell's window types for `shell.qml` itself and reports exit 255 without diagnostics, which the helper classifies as a known limitation. See docs/IMPLEMENTATION.md for the checks completed during development and the remaining session-level verification.
+These checks do not prove behaviour on every GPU, audio device, player or
+display manager. Check the session on your own hardware.
 
 ## Troubleshooting
 
-- If the session does not appear in SDDM, use `./scripts/install.sh --install --register-session`; review both prompts and confirm that SDDM reads `/usr/share/wayland-sessions`.
-- If the shell does not start, check that `qs` is version 0.3 or newer and inspect the session journal for Quickshell import/plugin errors.
-- If the mixer has no devices, confirm PipeWire and WirePlumber are running in the user session. Corvantium does not parse `wpctl status` output to populate the mixer.
-- If a launcher choice is unavailable, clear that key in `applications` or choose an installed executable name. Corvantium then falls back to the ordered detection list.
-- For weather, set a city in `weather_location`; without it, no location lookup is sent. Network errors use the cached forecast when available.
+- **Two Corvantium sessions at login.** An old
+  `hyprland-dots-corvantium.desktop` is still installed. Remove it:
+  `sudo rm -f /usr/share/wayland-sessions/hyprland-dots-corvantium.desktop`
+- **Session does not appear at login.** Run
+  `./scripts/install.sh --install --register-session` and confirm your display
+  manager reads `/usr/share/wayland-sessions`.
+- **The bar does not start.** Run `qs -c ii` in a terminal and read the output.
+  Check `qs --version` is 0.3 or newer.
+- **Icons or text look wrong.** Install the Iosevka Nerd Font, Noto Sans and
+  Papirus icon theme, then log out and back in.
+- **Night light tile is missing.** Install `hyprsunset` and start it; the tile
+  hides itself when the backend is absent.
+- **No weather.** Set `bar.weather.city` and `privacy.onlineWeather = true`.
+- **No tray icons.** The bar needs a StatusNotifier host it provides itself;
+  check that the app exports a tray icon.
 
 ## License
 
-Corvantium is MIT-licensed under the repository's existing license. No third-party code or image assets have been copied into this project.
+MIT, under the repository's existing license.

@@ -37,6 +37,8 @@ bin_root="${XDG_BIN_HOME:-$HOME/.local/bin}"
 state_root="${XDG_STATE_HOME:-$HOME/.local/state}/corvantium"
 manifest="$state_root/managed-files"
 session_dest=/usr/share/wayland-sessions/hyprland-corvantium.desktop
+# Older installs used this name. Two entries confuse the display manager.
+old_session_dest=/usr/share/wayland-sessions/hyprland-dots-corvantium.desktop
 session_template="$source_root/session/corvantium.desktop"
 
 sources=(
@@ -89,7 +91,7 @@ for command in "$source_root"/scripts/corvantium-*; do
     destinations+=("$config_root/scripts/$(basename -- "$command")")
 done
 
-binaries=(corvantium-session corvantium-launch corvantium-hardware corvantium-clipboard)
+binaries=(corvantium-session dots-corvantium-session corvantium-launch corvantium-hardware corvantium-clipboard)
 
 confirm() {
     local prompt="$1" answer
@@ -216,6 +218,17 @@ install_user_files() {
         ln -s -- "$target" "$dest"
         grep -Fxq -- "$dest" "$manifest" || printf '%s\n' "$dest" >> "$manifest"
     done
+    # Quickshell writes its own defaults on first launch. Ship a Corvantium
+    # default instead, and only when the file is not there yet, so an existing
+    # user keeps every setting they changed.
+    local shell_config="$config_home/illogical-impulse/config.json"
+    if [[ -e "$shell_config" ]]; then
+        printf 'Keeping existing shell config: %s\n' "$shell_config"
+    else
+        install -D -m 0644 -- "$source_root/defaults/illogical-impulse-config.json" "$shell_config"
+        sed -i "s#@HOME@#$HOME#g" "$shell_config"
+        printf 'Wrote default shell config: %s\n' "$shell_config"
+    fi
     printf 'Installed Corvantium user files under %s\n' "$config_root"
     printf 'Added launch commands under %s\n' "$bin_root"
 }
@@ -224,11 +237,11 @@ desktop_exec_value() {
     # SDDM hands the whole Exec line to a login shell as a single word, so the
     # path must not be wrapped in quotes: the shell would look for a file whose
     # name contains the quote characters and the session would exit at once.
-    printf '%s\n' "$bin_root/corvantium-session"
+    printf '%s\n' "$bin_root/dots-corvantium-session"
 }
 
 register_session_now() {
-    [[ -x "$bin_root/corvantium-session" ]] || { printf 'Install user files first (--install).\n' >&2; return 1; }
+    [[ -x "$bin_root/dots-corvantium-session" ]] || { printf 'Install user files first (--install).\n' >&2; return 1; }
     local temp desktop_exec backup
     temp="$(mktemp)"
     desktop_exec="$(desktop_exec_value)"
@@ -246,6 +259,13 @@ register_session_now() {
     sudo install -D -m 0644 "$temp" "$session_dest"
     rm -f "$temp"
     echo "Registered $session_dest"
+    # Remove the old entry so the display manager shows one Corvantium session.
+    if [[ -e "$old_session_dest" ]]; then
+        printf 'Removing old session entry: %s\n' "$old_session_dest"
+        if ! sudo rm -f -- "$old_session_dest"; then
+            printf 'Could not remove the old entry. Run this by hand:\n  sudo rm -f %s\n' "$old_session_dest" >&2
+        fi
+    fi
 }
 
 uninstall_user_files() {
@@ -320,7 +340,10 @@ case "$mode" in
         printf 'Dry run: no files will be changed.\n'
         for i in "${!sources[@]}"; do printf '  %s -> %s\n' "$source_root/${sources[$i]}" "${destinations[$i]}"; done
         for name in "${binaries[@]}"; do printf '  symlink %s -> %s/scripts/%s\n' "$bin_root/$name" "$config_root" "$name"; done
+        printf '  default %s -> %s/defaults/illogical-impulse-config.json (only if missing)\n' \
+            "$config_home/illogical-impulse/config.json" "$source_root"
         [[ "$register" == true ]] && printf '  optional system file: %s (requires separate confirmation)\n' "$session_dest"
+        [[ "$register" == true ]] && printf '  removes old session entry if present: %s\n' "$old_session_dest"
         [[ "$remove_session" == true ]] && printf '  optional system file removal: %s (requires separate confirmation)\n' "$session_dest"
         ;;
     install)
@@ -331,6 +354,9 @@ case "$mode" in
         install_user_files
         if [[ "$register" == true ]]; then
             register_session_now
+        elif [[ -e "$old_session_dest" ]]; then
+            printf 'An old session entry still exists: %s\nRemove it with:\n  sudo rm -f %s\n' \
+                "$old_session_dest" "$old_session_dest"
         fi
         ;;
     uninstall)
