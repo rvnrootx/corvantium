@@ -40,4 +40,12 @@ export XDG_CURRENT_DESKTOP=Hyprland
 # exec replaces this shell with Hyprland, the standard way to start a session
 # from a display manager. Quickshell starts from the hyprland.start hook as
 # `qs -c ii`, the bar the user runs all day.
+#
+# Hyprland 0.57 and later print "started without start-hyprland ... strongly
+# discouraged" when the compositor is run directly, so go through the wrapper
+# that ships with the package when it is there.
+if command -v start-hyprland >/dev/null 2>&1; then
+    exec start-hyprland -- --config "$config_home/hypr/hyprland.lua" "$@"
+fi
+
 exec "$compositor" --config "$config_home/hypr/hyprland.lua" "$@"
