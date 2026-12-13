@@ -1,12 +1,17 @@
 # Corvantium
 
-**A signal-led Hyprland desktop.**
+**A signal-led restyle of end-4's Hyprland desktop.**
 
-Corvantium is a Hyprland setup with a Quickshell bar. The bar is a dark glass
-strip with a dynamic island in the middle, a live CPU/RAM/FPS readout on the
-left, and workspaces, clock, battery, tray and status icons around it. Panels
-open under the bar, and the control centre collects Wi-Fi, Bluetooth, sound,
-night light and power in one place.
+Corvantium is a full Hyprland session: the illogical-impulse Quickshell shell from
+[end-4's dots-hyprland](https://github.com/end-4/dots-hyprland), restyled in dark
+glass, plus a matching Hyprland config, a settings app and a one-command
+installer.
+
+The bar is a dark glass strip. A dynamic island sits in the middle, a live
+CPU/RAM/FPS readout on the left, and workspaces, clock, battery, tray and status
+icons around it. Panels open under the bar, the control centre collects Wi-Fi,
+Bluetooth, sound, night light and power in one place, and the settings app moves
+and resizes every bar element.
 
 Night light uses Hyprland's own `hyprsunset` backend, so the warmth is a real
 colour temperature and not an overlay.
@@ -25,21 +30,46 @@ each element, and the right side has its own order.
 
 ![Placement page in the settings app](docs/images/corvantium-settings-placement.png)
 
+## Built on end-4's dots-hyprland
+
+Corvantium is a fork in spirit, not a rewrite. What comes from end-4:
+
+- `quickshell/ii/` — the illogical-impulse shell. Every module (bar, island,
+  sidebars, overview, lock screen, panels, services) started as end-4's code.
+- `hypr/` — the Hyprland config in Lua, with the same file layout and the same
+  `custom/` folder for your own changes.
+
+What Corvantium changes:
+
+- The look: dark glass instead of the light Material palette, Iosevka Nerd Font
+  and Noto Sans, a tighter bar, the island, and the wallpaper tint.
+- A settings app (`Super+I`) with an Appearance, Bar, Island, Wallpaper, Clock,
+  Placement, Keybinds, Privacy, Hyprland and About page.
+- A session launcher that starts Hyprland through `start-hyprland` when it is
+  installed, so Hyprland 0.57 and later print no "strongly discouraged" warning.
+- A Corvantium login entry, so this session sits next to the other desktops.
+- A package bootstrap, a file installer with backups and an uninstall.
+- Small fixes, such as the clipboard history guard that reads
+  `~/.cache/cliphist/db` instead of the shell's own cache folder.
+
+Upstream links: [end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) and
+[illogical-impulse](https://ii.clsty.link).
+
 ## What is in the repository
 
 | Path | Installs to |
 | --- | --- |
-| `hypr/` | `~/.config/hypr` |
-| `quickshell/ii/` | `~/.config/quickshell/ii` (the Quickshell bar) |
+| `hypr/` | `~/.config/hypr` (the live Hyprland config, `hyprland.lua` is the entry) |
+| `quickshell/` | `~/.config/quickshell` (the shell lives in `ii/`) |
 | `scripts/corvantium-*`, `scripts/dots-corvantium-session` | `~/.config/corvantium/scripts` |
-| `hyprland/main.lua`, `hyprland/overrides.lua` | `~/.config/corvantium/hyprland` |
-| `launcher/*.ini` | `~/.config/corvantium/launcher` |
+| `launcher/fuzzel.ini`, `launcher/clipboard.ini` | `~/.config/corvantium/launcher` |
+| `hyprland/main.lua`, `hyprland/overrides.lua` | `~/.config/corvantium/hyprland` (first shell, not started) |
 | `defaults/illogical-impulse-config.json` | `~/.config/illogical-impulse/config.json` (only when missing) |
 | — | `~/.local/bin/{corvantium-session,dots-corvantium-session,corvantium-launch,corvantium-hardware,corvantium-clipboard,corvantium-logout}` (symlinks) |
 | `session/corvantium.desktop` | only with `--register-session` |
 
 `legacy/shell/` is the first Corvantium shell. Nothing installs or starts it.
-`docs/` holds the pictures above. Nothing installs it.
+`docs/` holds the pictures. `tests/` holds the service tests.
 
 ## Dependencies
 
@@ -69,7 +99,7 @@ same settings and fight each other. Any one power backend is enough:
 | Feature | Package |
 | --- | --- |
 | Night light | `hyprsunset` |
-| Clipboard history (Super+V) | `cliphist`, `wl-clipboard` |
+| Clipboard history (`Super+V`) | `cliphist`, `wl-clipboard` |
 | Power profiles | `power-profiles-daemon` or `tlp` |
 | Island waveform, media keys | `cava`, `playerctl` |
 | Application search | `fuzzel` |
@@ -188,9 +218,10 @@ display manager entry, start the same session from a tty:
 
     ~/.local/bin/dots-corvantium-session
 
-The launcher starts Hyprland with `~/.config/hypr/hyprland.lua`. Hyprland then
-starts the bar with `qs -c ii`. The launcher stops `swaync` for this session so
-the bar can own notifications.
+The launcher starts Hyprland with `~/.config/hypr/hyprland.lua`. When the
+package ships `start-hyprland`, the launcher goes through it, so Hyprland 0.57
+and later print no warning. Hyprland then starts the bar with `qs -c ii`. The
+launcher stops `swaync` for this session so the bar can own notifications.
 
 The bar writes `~/.config/illogical-impulse/config.json` on first start. The
 installer writes a Corvantium default there first, so a new user gets the
@@ -209,7 +240,9 @@ want them; they ship off:
 | Action | How |
 | --- | --- |
 | Log out | `Ctrl+Super+Delete`, or the power button in the control centre |
-| Power menu | `Ctrl+Alt+Delete` |
+| Session menu | `Ctrl+Alt+Delete` |
+| Lock | `Super+L` |
+| Sleep | `Super+Shift+L` |
 | Restart the bar | `Ctrl+Super+R` |
 
 Logging out ends the session; the display manager returns.
@@ -218,29 +251,45 @@ Logging out ends the session; the display manager returns.
 
 | Keys | Action |
 | --- | --- |
-| Super (tap) | Application search |
-| Super+Tab | Workspace overview |
-| Super+A | Left sidebar |
-| Super+N | Right sidebar (notifications, calendar) |
-| Super+G | Widget overlay / control centre |
-| Super+M | Media controls |
-| Super+I | Settings app |
-| Super+Escape | Close the top panel |
-| Super+J | Show or hide the bar |
-| Ctrl+Super+N | Night light on/off |
-| Ctrl+Super+T | Wallpaper picker; Ctrl+Super+Alt+T random wallpaper |
-| Ctrl+Super+Shift+D | Light / dark mode |
-| Super+1…0 | Switch workspace |
-| Super+Shift+1…0 | Move window to workspace |
-| Super+arrows | Focus window |
-| Super+E / Super+W / Super+Return | File manager / browser / terminal |
-| Super+Q | Close window |
-| Super+D / Super+F / Super+Alt+Space | Maximise / fullscreen / float |
-| Super+V | Clipboard history |
-| Super+Shift+S / Super+Shift+X | Screen snip / text recognition |
-| Super+/ | Searchable keybinding list |
-| Print, Ctrl+Print | Screenshot to clipboard, screenshot to file |
-| Media and volume keys | MPRIS play/pause and PipeWire volume |
+| `Super` (tap) | Application search |
+| `Super+Tab` | Workspace overview |
+| `Super+V` | Clipboard history |
+| `Super+Period` | Emoji picker |
+| `Super+A` | Left sidebar |
+| `Super+N` | Right sidebar (notifications, calendar) |
+| `Super+G` | Widget overlay / control centre |
+| `Super+M` | Media controls |
+| `Super+O` | Ask panel |
+| `Super+K` | On-screen keyboard |
+| `Super+Slash` | Keybinding list |
+| `Super+J` | Show or hide the bar |
+| `Super+I` | Settings app |
+| `Ctrl+Super+P` | Cycle panel family (`ii` or `waffle`) |
+| `Ctrl+Super+N` | Night light on/off |
+| `Ctrl+Super+T` | Wallpaper picker; `Ctrl+Super+Alt+T` random wallpaper |
+| `Ctrl+Super+Shift+D` | Light / dark mode |
+| `Super+1…0` | Switch workspace |
+| `Super+Alt+1…0` | Send window to workspace |
+| `Super+S` | Scratchpad |
+| `Super+arrows` / `Ctrl+Super+arrows` | Focus window / workspace |
+| `Super+Shift+arrows` | Move window |
+| `Super+Return` | Terminal |
+| `Super+E` / `Super+W` / `Super+C` | File manager / browser / code editor |
+| `Super+Q` | Close window |
+| `Super+Shift+Alt+Q` | Force-kill a window |
+| `Super+D` / `Super+F` / `Super+Alt+Space` | Maximise / fullscreen / float |
+| `Super+P` | Pin window |
+| `Super+Minus` / `Super+Equal` | Zoom out / in |
+| `Super+Shift+S` | Screen snip |
+| `Super+Shift+X` | Text recognition (OCR) |
+| `Super+Shift+A` | Search the snip (Google Lens) |
+| `Super+Shift+T` | Translate the screen |
+| `Super+Shift+C` | Colour picker |
+| `Super+Shift+R` | Record region |
+| `Super+Shift+Alt+R` | Record screen with sound |
+| `Ctrl+Alt+R` | Record full screen |
+| `Print` / `Ctrl+Print` | Screenshot to clipboard / to file |
+| Media and volume keys | Play, pause, next, volume |
 
 The full list is in `hypr/hyprland/keybinds.lua`.
 
@@ -253,6 +302,9 @@ The full list is in `hypr/hyprland/keybinds.lua`.
 - Local changes that must survive an update belong in `~/.config/hypr/custom/`
   (the config reads `custom/variables.lua`, `custom/general.lua` and the other
   custom files when they exist).
+- Apps that the keybindings open: `~/.config/hypr/custom/variables.lua`. Copy
+  the block from `hyprland/variables.lua` and set your own terminal, browser and
+  editor.
 
 ## Validation
 
@@ -278,10 +330,19 @@ display manager. Check the session on your own hardware.
   Papirus icon theme, then log out and back in.
 - **Night light tile is missing.** Install `hyprsunset` and start it; the tile
   hides itself when the backend is absent.
+- **Clipboard list is empty.** Install `cliphist` and `wl-clipboard`, then log
+  out and back in so the watchers start.
 - **No weather.** Set `bar.weather.city` and `privacy.onlineWeather = true`.
 - **No tray icons.** The bar needs a StatusNotifier host it provides itself;
   check that the app exports a tray icon.
 
-## License
+## Credits and license
 
-MIT, under the repository's existing license.
+Corvantium stands on end-4's work. The shell in `quickshell/ii/` is a restyled
+copy of illogical-impulse, and the Hyprland config in `hypr/` follows the same
+Lua layout. Thanks to end-4 and everyone who contributed to
+[dots-hyprland](https://github.com/end-4/dots-hyprland).
+
+end-4's code is licensed under GPL-3.0, and the parts that come from it stay
+under GPL-3.0. The Corvantium scripts in `scripts/` are MIT, under the
+repository's `LICENSE`.
