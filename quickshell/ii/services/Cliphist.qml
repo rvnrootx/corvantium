@@ -51,7 +51,10 @@ Singleton {
     // "opening db: please store something first". Skip quietly in that case;
     // the next refresh tries again, so history appears after the first copy.
     readonly property string availabilityGuard: {
-        const db = `${FileUtils.trimFileProtocol(Directories.cache)}/cliphist/db`
+        // cliphist keeps its database in the XDG cache home (~/.cache/cliphist/db),
+        // not in the shell's own cache dir (~/.cache/quickshell). A wrong path here
+        // makes the guard exit early and leaves the history panel empty for good.
+        const db = `${FileUtils.trimFileProtocol(Directories.genericCache)}/cliphist/db`
         return `[ -s '${db}' ] || exit 0; `
             + `command -v ${root.cliphistBinary} >/dev/null 2>&1 || exit 0; `
             + `command -v wl-copy >/dev/null 2>&1 || exit 0; `

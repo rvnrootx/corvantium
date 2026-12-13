@@ -31,7 +31,6 @@ done
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 source_root="$(cd -- "$script_dir/.." && pwd -P)"
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
-data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 config_root="$config_home/corvantium"
 bin_root="${XDG_BIN_HOME:-$HOME/.local/bin}"
 state_root="${XDG_STATE_HOME:-$HOME/.local/state}/corvantium"
@@ -85,13 +84,18 @@ done < <(find "$source_root/hypr" "$source_root/quickshell" -type l -print0 | so
 
 # Every Corvantium command is reachable from keybindings, the shell, or both,
 # and they are installed together so none of them go missing.
-for command in "$source_root"/scripts/corvantium-*; do
+# dots-corvantium-session is the session launcher itself. The binaries loop
+# below links it under ~/.local/bin, so it must be copied here too; a link to a
+# missing file sends the login straight back to the display manager.
+for command in "$source_root"/scripts/corvantium-* "$source_root"/scripts/dots-corvantium-session; do
     [[ -f "$command" ]] || continue
     sources+=("scripts/$(basename -- "$command")")
     destinations+=("$config_root/scripts/$(basename -- "$command")")
 done
 
-binaries=(corvantium-session dots-corvantium-session corvantium-launch corvantium-hardware corvantium-clipboard)
+# corvantium-logout is called by the Ctrl+Super+Delete keybinding and by the
+# control centre, so it needs a name on PATH as well.
+binaries=(corvantium-session dots-corvantium-session corvantium-launch corvantium-hardware corvantium-clipboard corvantium-logout)
 
 confirm() {
     local prompt="$1" answer
@@ -177,7 +181,8 @@ preflight() {
 }
 
 install_user_files() {
-    local original="$state_root/original" snapshot="$state_root/snapshots/$(date +%Y%m%d-%H%M%S)"
+    local original="$state_root/original" snapshot
+    snapshot="$state_root/snapshots/$(date +%Y%m%d-%H%M%S)"
     mkdir -p "$config_root" "$bin_root" "$state_root"
     touch "$manifest"
     for i in "${!sources[@]}"; do
@@ -205,6 +210,10 @@ install_user_files() {
         # "cannot open main.lua" error banner).
         local staged="$dest.corvantium-new.$$"
         install -D -m "$(stat -c '%a' "$src")" -- "$src" "$staged"
+        # A command must stay a command, even if a copy lost its exec bit.
+        if [[ "${sources[$i]}" == scripts/* ]]; then
+            chmod 0755 -- "$staged"
+        fi
         mv -f -- "$staged" "$dest"
         grep -Fxq -- "$dest" "$manifest" || printf '%s\n' "$dest" >> "$manifest"
     done

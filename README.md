@@ -21,66 +21,125 @@ colour temperature and not an overlay.
 | `hyprland/main.lua`, `hyprland/overrides.lua` | `~/.config/corvantium/hyprland` |
 | `launcher/*.ini` | `~/.config/corvantium/launcher` |
 | `defaults/illogical-impulse-config.json` | `~/.config/illogical-impulse/config.json` (only when missing) |
-| — | `~/.local/bin/{corvantium-session,dots-corvantium-session,corvantium-launch,corvantium-hardware,corvantium-clipboard}` (symlinks) |
+| — | `~/.local/bin/{corvantium-session,dots-corvantium-session,corvantium-launch,corvantium-hardware,corvantium-clipboard,corvantium-logout}` (symlinks) |
 | `session/corvantium.desktop` | only with `--register-session` |
 
 `legacy/shell/` is the first Corvantium shell. Nothing installs or starts it.
 
 ## Dependencies
 
-Required:
+Corvantium needs Hyprland 0.55 or newer (the config is Lua), Quickshell 0.3 or
+newer, Python 3, PipeWire with WirePlumber, NetworkManager, BlueZ and UPower.
+The Quickshell build must include the PipeWire, MPRIS, Bluetooth and UPower
+modules.
 
-- Hyprland 0.55 or newer (the config is Lua)
-- Quickshell 0.3 or newer, built with the PipeWire, MPRIS, Bluetooth and
-  UPower modules
-- Python 3
-- PipeWire and WirePlumber
-- NetworkManager, BlueZ and UPower for Wi-Fi, Bluetooth and battery
+The fonts and the icon theme are in the required list below: Iosevka Nerd Font,
+Noto Sans and the Papirus icon theme. Without them the bar shows empty boxes.
 
-Fonts and icons the bar needs:
+On Arch, these packages are required (the desktop does not start without them):
 
-| Need | Arch package |
+    sudo pacman -S hyprland quickshell python git pipewire wireplumber \
+        networkmanager bluez bluez-utils upower libnotify \
+        ttf-iosevka-nerd noto-fonts papirus-icon-theme cliphist wl-clipboard
+
+These are optional (a missing one only hides a feature):
+
+    sudo pacman -S cava playerctl fuzzel grim slurp brightnessctl \
+        hyprsunset power-profiles-daemon
+
+Do not install `power-profiles-daemon` if TLP is installed: the two change the
+same settings and fight each other. Any one power backend is enough:
+`powerprofilesctl`, TLP or `cpupower`.
+
+| Feature | Package |
 | --- | --- |
-| Iosevka Nerd Font | `ttf-iosevka-nerd` |
-| Noto Sans | `noto-fonts` |
-| Papirus icon theme | `papirus-icon-theme` |
-
-Recommended tools:
-
-| Need | Arch package |
-| --- | --- |
-| Night light (`hyprsunset`) | `hyprsunset` |
+| Night light | `hyprsunset` |
 | Clipboard history (Super+V) | `cliphist`, `wl-clipboard` |
-| Power profiles (`powerprofilesctl`) | `power-profiles-daemon` |
+| Power profiles | `power-profiles-daemon` or `tlp` |
 | Island waveform, media keys | `cava`, `playerctl` |
-| Application search | `fuzzel` or `wofi` |
-| Volume, brightness, notifications | `wpctl` (`wireplumber`), `brightnessctl`, `libnotify` |
+| Application search | `fuzzel` |
+| Volume, brightness, notifications | `wireplumber` (`wpctl`), `brightnessctl`, `libnotify` |
 | Screenshots, colour picker, OCR | `grim`, `slurp`, `hyprpicker`, `tesseract` |
 
 Without `hyprsunset` the control-centre night-light tile hides itself. Without
-`cliphist` or `wl-clipboard` the clipboard list stays empty. Without
-`power-profiles-daemon` or `tlp` the power profile switch is unavailable.
-- `grim`, `slurp` for screenshots; `tesseract` for OCR; `hyprpicker` for the
-  colour picker
-- `brightnessctl`, `wpctl`, `notify-send`, `xdg-open`
-- A Nerd Font is also needed for the tray and the workspace icons
-
-On Arch, this one command installs all of them:
-
-    sudo pacman -S hyprland quickshell python pipewire wireplumber \
-        networkmanager bluez bluez-utils upower libnotify \
-        ttf-iosevka-nerd noto-fonts papirus-icon-theme \
-        hyprsunset cliphist wl-clipboard power-profiles-daemon \
-        cava playerctl fuzzel grim slurp brightnessctl
+`cliphist` or `wl-clipboard` the clipboard list stays empty. Without a power
+backend the power profile switch does nothing.
 
 `ttf-iosevka-nerd`, `hyprsunset`, `power-profiles-daemon` and `cliphist` are in
 the Arch extra repository. If `pacman` cannot find one, it is in the AUR.
 Package names differ on other distributions: use the project names in the
-tables above. The installer never runs a package manager.
+tables above. `scripts/install.sh` never runs a package manager;
+`scripts/bootstrap.sh` is the only script that runs `pacman`.
 
 ## Install
 
-Clone the repository and run the installer. It is a dry run by default:
+These are the same steps for every machine. Run them in order.
+
+### 1. Get the files
+
+    git clone <repository-url> corvantium
+    cd corvantium
+
+### 2. Install the packages, fonts and files
+
+    ./scripts/bootstrap.sh
+
+On Arch Linux this command shows the package list and the download size, and
+asks once. It installs the packages with `pacman -S --needed`, so a second run
+adds nothing twice. Then it installs the Corvantium files. Last, it offers the
+login step below.
+
+A missing required tool stops the script and names it. A missing optional tool
+only prints a warning. To see every step and change nothing:
+
+    ./scripts/bootstrap.sh --dry-run
+
+On Debian, Fedora or any other distribution it stops before it changes
+anything, prints the package names, and tells you to use the manual steps.
+
+### 3. Register the login session (one sudo command)
+
+`bootstrap.sh` offers this step. If you said no, run it now:
+
+    ./scripts/install.sh --install --register-session
+
+This writes `/usr/share/wayland-sessions/hyprland-corvantium.desktop` with
+`Exec=<your home>/.local/bin/dots-corvantium-session`. It keeps the path of the
+clone out of the entry, so you can move the clone later. It never changes the
+default session.
+
+### 4. Log out and pick the session
+
+Log out, then choose **Hyprland Corvantium** at the login screen. The bar starts
+with the Corvantium look. If the entry is not there:
+
+    ls /usr/share/wayland-sessions | grep corvantium
+
+### 5. Set the weather city (optional)
+
+Weather and lyrics ship off. Weather needs a city. Turn weather on with this
+command, and put your own city in place of `Your City`:
+
+```sh
+python3 - <<'EOF'
+import json, pathlib
+p = pathlib.Path.home() / ".config/illogical-impulse/config.json"
+d = json.loads(p.read_text())
+d["bar"]["weather"]["city"] = "Your City"
+d["bar"]["weather"]["enable"] = True
+d["privacy"]["onlineWeather"] = True
+p.write_text(json.dumps(d, indent=2))
+EOF
+```
+
+Then restart the bar with `Ctrl+Super+R`. Lyrics are a separate switch: set
+`privacy.onlineLyrics` to `true` in the same file. The settings app (`Super+I`)
+sets the same options.
+
+### Manual steps (other distributions)
+
+Install the packages from the tables above with your own package manager, then
+run the file installer. It is a dry run by default:
 
     git clone <repository-url> corvantium
     cd corvantium
@@ -89,15 +148,8 @@ Clone the repository and run the installer. It is a dry run by default:
 
 The installer checks Hyprland, Quickshell and Python, warns about missing fonts,
 icons and optional programs, and then asks before it writes. It backs up files
-it replaces under `~/.local/state/corvantium`.
-
-Add the login entry (this one step needs `sudo`, and it asks again):
-
-    ./scripts/install.sh --install --register-session
-
-This writes `/usr/share/wayland-sessions/hyprland-corvantium.desktop` with
-`Exec=<your home>/.local/bin/dots-corvantium-session`. It never changes the
-default session.
+it replaces under `~/.local/state/corvantium`. Add the login entry with the same
+command as step 3.
 
 Older installs used the name `hyprland-dots-corvantium.desktop`. Two entries
 confuse the login screen, so the installer removes the old one in the same
