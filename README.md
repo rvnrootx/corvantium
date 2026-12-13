@@ -11,6 +11,20 @@ night light and power in one place.
 Night light uses Hyprland's own `hyprsunset` backend, so the warmth is a real
 colour temperature and not an overlay.
 
+## Preview
+
+![Corvantium bar over a wallpaper](docs/images/corvantium-desktop.png)
+
+The bar in motion: the island, the control centre, the recorder, the volume
+mixer and the resource monitor.
+
+![Bar and panels in motion](docs/images/corvantium-demo.gif)
+
+Every part of the bar moves. The settings app sets the position and the size of
+each element, and the right side has its own order.
+
+![Placement page in the settings app](docs/images/corvantium-settings-placement.png)
+
 ## What is in the repository
 
 | Path | Installs to |
@@ -25,6 +39,7 @@ colour temperature and not an overlay.
 | `session/corvantium.desktop` | only with `--register-session` |
 
 `legacy/shell/` is the first Corvantium shell. Nothing installs or starts it.
+`docs/` holds the pictures above. Nothing installs it.
 
 ## Dependencies
 
