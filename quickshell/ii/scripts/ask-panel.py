@@ -19,6 +19,7 @@ asks it to close (SIGUSR1) the sheet slides out first, then the window goes away
 import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 
@@ -27,6 +28,7 @@ from PySide6.QtCore import (
     QPoint,
     QPropertyAnimation,
     QRect,
+    QSocketNotifier,
     Qt,
     QTimer,
     QUrl,
@@ -220,6 +222,24 @@ def main() -> int:
 
     screen = QGuiApplication.primaryScreen().size()
     rect = notepad_rect(gap, width) or (gap, gap, width, max(200, screen.height() - gap * 2))
+
+    # Python signal handlers only run when the interpreter gets control, and
+    # the idle Qt event loop never gives it control. A socketpair wakes the
+    # interpreter so SIGUSR1 and SIGTERM run their handlers instead of being
+    # ignored until the shell has to SIGKILL the panel.
+    wakeup_in, wakeup_out = socket.socketpair()
+    wakeup_in.setblocking(False)
+    wakeup_out.setblocking(False)
+    signal.set_wakeup_fd(wakeup_out.fileno())
+    wakeup_notifier = QSocketNotifier(wakeup_in.fileno(), QSocketNotifier.Type.Read)
+
+    def drain_wakeup(*_args):
+        try:
+            wakeup_in.recv(64)
+        except BlockingIOError:
+            pass
+
+    wakeup_notifier.activated.connect(drain_wakeup)
 
     panel = AskPanel(url, *rect, animate)
     panel.show()

@@ -7,6 +7,7 @@ import Quickshell.Io
 QuickToggleButton {
     id: nightLightButton
     toggled: Hyprsunset.temperatureActive
+    visible: Hyprsunset.available
     buttonIcon: Config.options.light.night.automatic ? "night_sight_auto" : "bedtime"
     onClicked: {
         Hyprsunset.toggleTemperature()

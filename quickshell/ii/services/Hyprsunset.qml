@@ -26,6 +26,14 @@ Singleton {
     property bool shouldBeOn
     property bool firstEvaluation: true
     property bool temperatureActive: false
+    // True when the state could be read from the running hyprsunset.
+    // False means the backend is missing or unreachable in this session.
+    property bool available: false
+    // Only the shell process that called load() drives the state. Other
+    // processes (the Settings app) only read it and send toggles.
+    property bool started: false
+    // The start-up state has been applied once the backend answered.
+    property bool restored: true
 
     property int fromHour: Number(from.split(":")[0])
     property int fromMinute: Number(from.split(":")[1])
@@ -71,12 +79,38 @@ Singleton {
         }
     }
 
+    // Epoch seconds of the last schedule boundary (from/to) at or before now.
+    function lastBoundaryTime(nowSec) {
+        const now = new Date(nowSec * 1000);
+        const at = (h, m) => {
+            const d = new Date(now);
+            d.setHours(h, m, 0, 0);
+            return Math.floor(d.getTime() / 1000);
+        };
+        let last = Math.max(at(root.fromHour, root.fromMinute), at(root.toHour, root.toMinute));
+        if (last > nowSec)
+            last -= 86400;
+        return last;
+    }
+
     onShouldBeOnChanged: ensureState()
     function ensureState() {
-        // console.log("[Hyprsunset] Ensuring state:", root.shouldBeOn, "Automatic mode:", root.automatic);
-        if (!root.automatic || root.manualActive !== undefined)
+        // Wait for a real state read: hyprctl does nothing until hyprsunset is up.
+        if (!root.started || !root.available || root.manualActive !== undefined)
             return;
-        if (root.shouldBeOn) {
+        let wanted;
+        if (root.automatic) {
+            const choiceAt = Config.options?.light?.night?.enabledAt ?? 0;
+            const manualPending = choiceAt > 0 && choiceAt >= root.lastBoundaryTime(Math.floor(Date.now() / 1000));
+            wanted = manualPending
+                ? Config.options?.light?.night?.enabled === true
+                : root.inBetween(root.clockHour * 60 + root.clockMinute, root.fromHour * 60 + root.fromMinute, root.toHour * 60 + root.toMinute);
+        } else {
+            wanted = Config.options?.light?.night?.enabled === true;
+        }
+        if (wanted === root.temperatureActive)
+            return;
+        if (wanted) {
             root.enableTemperature();
         } else {
             root.disableTemperature();
@@ -88,8 +122,10 @@ Singleton {
     }
 
     function load() {
+        root.started = true;
+        root.restored = false;
         root.startHyprsunset();
-        root.ensureState();
+        root.fetchState();
     }
 
     Timer {
@@ -103,17 +139,20 @@ Singleton {
     }
 
     function enableTemperature() {
+        if (!root.available)
+            return;
         root.temperatureActive = true;
-
-        // console.log("[Hyprsunset] Enabling");
         root.startHyprsunset();
         Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.colorTemperature}`]);
+        confirmTimer.restart();
     }
 
     function disableTemperature() {
+        if (!root.available)
+            return;
         root.temperatureActive = false;
-        // console.log("[Hyprsunset] Disabling");
         Quickshell.execDetached(["bash", "-c", `hyprctl hyprsunset temperature ${root.defaultColorTemperature}`]);
+        confirmTimer.restart();
     }
 
     function setGamma(gamma) {
@@ -126,34 +165,73 @@ Singleton {
     }
 
     function fetchState() {
+        if (fetchProc.running)
+            return;
         fetchProc.running = true;
+    }
+
+    Timer {
+        id: confirmTimer
+        interval: 150
+        repeat: false
+        onTriggered: root.fetchState()
+    }
+
+    // Keep the state equal to the real hyprsunset state, also when another
+    // process (Settings app or the night light keybind) changed it.
+    Timer {
+        interval: 1500
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.fetchState()
     }
 
     Process {
         id: fetchProc
-        running: true
-        command: ["bash", "-c", "hyprctl hyprsunset temperature"]
+        // hyprsunset is the one source of truth. If hyprctl is missing, or
+        // hyprsunset is not running, or the session has no gamma protocol
+        // (e.g. COSMIC), the output is not a number and the state is unavailable.
+        command: ["bash", "-c", `
+            out="$(hyprctl hyprsunset temperature 2>/dev/null)"
+            case "$out" in
+                ''|*[!0-9]*) echo unavailable ;;
+                *) echo "$out" ;;
+            esac
+        `]
         stdout: StdioCollector {
             id: stateCollector
             onStreamFinished: {
                 const output = stateCollector.text.trim();
-                if (output.length == 0 || output.startsWith("Couldn't"))
-                    root.temperatureActive = false;
-                else
-                    root.temperatureActive = (output != root.defaultColorTemperature); // 6000 is the default when off
-                // console.log("[Hyprsunset] Fetched state:", output, "->", root.temperatureActive);
+                if (/^[0-9]+$/.test(output)) {
+                    root.available = true;
+                    root.temperatureActive = (Number(output) !== root.defaultColorTemperature); // 6000 is the default when off
+                    if (!root.restored) {
+                        root.restored = true;
+                        root.ensureState();
+                    }
+                } else {
+                    root.available = false;
+                }
             }
         }
     }
 
     function toggleTemperature(active = undefined) {
+        if (!root.available)
+            return;
         if (root.manualActive === undefined) {
             root.manualActive = root.temperatureActive;
             root.manualActiveHour = root.clockHour;
             root.manualActiveMinute = root.clockMinute;
         }
 
-        root.manualActive = active !== undefined ? active : !root.manualActive;
+        root.manualActive = active !== undefined ? active : !root.temperatureActive;
+        // Save the user's choice so the next start restores it.
+        if (Config.options?.light?.night) {
+            Config.options.light.night.enabled = root.manualActive;
+            Config.options.light.night.enabledAt = Math.floor(Date.now() / 1000);
+        }
         if (root.manualActive) {
             root.enableTemperature();
         } else {

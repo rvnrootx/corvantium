@@ -13,6 +13,7 @@ QuickToggleModel {
     statusText: (auto ? Translation.tr("Auto, ") : "") + (toggled ? Translation.tr("Active") : Translation.tr("Inactive"))
 
     toggled: Hyprsunset.temperatureActive
+    available: Hyprsunset.available
     icon: auto ? "night_sight_auto" : "bedtime"
     
     mainAction: () => {

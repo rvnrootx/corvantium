@@ -82,6 +82,30 @@ SgPage {
     }
 
     SgCard {
+        title: "Night light"
+        hint: Hyprsunset.available ? "hyprsunset" : "unavailable"
+
+        Component.onCompleted: Hyprsunset.fetchState()
+
+        SgRow {
+            label: "Night light"
+            description: Hyprsunset.available
+                ? "Warm the screen colour temperature to cut blue light"
+                : "Unavailable: hyprsunset is not running in this session"
+
+            SgToggle {
+                id: nightLightToggle
+                visible: Hyprsunset.available
+                checked: Hyprsunset.temperatureActive
+                onToggled: {
+                    Hyprsunset.toggleTemperature(checked);
+                    nightLightToggle.checked = Qt.binding(() => Hyprsunset.temperatureActive);
+                }
+            }
+        }
+    }
+
+    SgCard {
         title: "Transparency"
 
         SgRow {

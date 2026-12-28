@@ -42,8 +42,10 @@ Singleton {
     readonly property int panelHeight: root.screenHeight - Appearance.sizes.hyprlandGapsOut * 2
 
     property string mode: ""      // "" | "notepad" | "ask"
-    property bool askRunning: false
-    property bool askShown: false
+    property bool askRunning: false   // the panel process is alive
+    property bool askShown: false     // the panel window is on screen
+    property bool askClosing: false   // close was asked, process is leaving
+    property bool reopenAsk: false    // open again once the leaving process is gone
 
     readonly property bool open: root.mode !== ""
     readonly property bool notepadOpen: root.mode === "notepad"
@@ -61,17 +63,24 @@ Singleton {
     }
 
     function toggle(which) {
+        if (which === "ask") {
+            // The panel counts as open from the moment its process starts, so
+            // the same key always toggles it, also before the window maps.
+            if (root.askRunning && !root.askClosing)
+                root.close();
+            else
+                root.openAsk();
+            return;
+        }
         if (root.mode === which) {
             root.close();
             return;
         }
-        if (which === "ask")
-            root.openAsk();
-        else
-            root.openNotepad();
+        root.openNotepad();
     }
 
     function openNotepad() {
+        root.reopenAsk = false;
         if (root.askRunning)
             root.stopAsk();
         root.setMode("notepad");
@@ -87,13 +96,15 @@ Singleton {
             return;
         }
         if (root.askRunning) {
-            root.setMode("ask");
+            // The previous panel is still leaving. Open again when it is gone.
+            root.reopenAsk = true;
             return;
         }
         root.startAsk();
     }
 
     function close() {
+        root.reopenAsk = false;
         if (root.askRunning)
             root.stopAsk();
         root.setMode("");
@@ -104,7 +115,8 @@ Singleton {
     function startAsk() {
         root.askRunning = true;
         root.askShown = false;
-        Quickshell.execDetached([
+        root.askClosing = false;
+        launcher.exec([
             "python3", root.scriptPath, root.url,
             String(root.panelWidth),
             root.slide ? "1" : "0",
@@ -115,19 +127,20 @@ Singleton {
     function stopAsk() {
         if (!root.askRunning)
             return;
+        root.askClosing = true;
         stopper.exec(["pkill", "-USR1", "-f", root.scriptPath]);
         quitTimer.restart(); // If it does not leave by itself, end it.
     }
 
     function onAskShown() {
-        if (!root.askRunning || root.askShown)
+        if (!root.askRunning || root.askShown || root.askClosing)
             return;
         root.askShown = true;
         root.setMode("ask");
     }
 
     function onAskClosed() {
-        root.askRunning = false;
+        // The panel window went away. Process exit clears askRunning below.
         root.askShown = false;
         if (root.mode === "ask")
             root.setMode("");
@@ -139,8 +152,14 @@ Singleton {
         onExited: (code, status) => {
             root.askRunning = false;
             root.askShown = false;
+            root.askClosing = false;
             if (root.mode === "ask")
                 root.setMode("");
+            if (root.reopenAsk) {
+                root.reopenAsk = false;
+                if (root.askEnabled)
+                    root.startAsk();
+            }
         }
     }
 
@@ -154,8 +173,8 @@ Singleton {
 
     Timer {
         id: quitTimer
-        interval: 500
-        onTriggered: if (root.askRunning) killer.exec(["pkill", "-9", "-f", root.scriptPath])
+        interval: 900
+        onTriggered: if (root.askRunning && root.askClosing) killer.exec(["pkill", "-9", "-f", root.scriptPath])
     }
 
     GlobalShortcut {
