@@ -259,6 +259,132 @@ Item {
                 }
             }
 
+            Rectangle { // Display arrangement
+                Layout.fillWidth: true
+                visible: Displays.canArrange
+                implicitHeight: displayColumn.implicitHeight + 22
+                radius: 16
+                color: root.panelColor
+                border.width: 1
+                border.color: root.panelBorder
+
+                ColumnLayout {
+                    id: displayColumn
+                    anchors {
+                        fill: parent
+                        margins: 12
+                    }
+                    spacing: 9
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        MaterialSymbol {
+                            text: "devices"
+                            iconSize: 17
+                            color: Appearance.colors.colSubtext
+                        }
+                        StyledText {
+                            text: Translation.tr("Displays")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.Medium
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        Item { Layout.fillWidth: true }
+                        StyledText {
+                            visible: Displays.busy
+                            text: Translation.tr("Applying…")
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.family: Appearance.font.family.monospace
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Repeater {
+                            model: [
+                                { "id": "extend-right", "label": Translation.tr("Extend right") },
+                                { "id": "extend-left", "label": Translation.tr("Extend left") },
+                                { "id": "duplicate", "label": Translation.tr("Duplicate") }
+                            ]
+
+                            ChoicePill {
+                                selected: Displays.arrangement === modelData.id
+                                onActivated: Displays.apply(modelData.id)
+                            }
+                        }
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        visible: Displays.error !== ""
+                        text: Displays.error
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colError
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            Rectangle { // Night light
+                Layout.fillWidth: true
+                implicitHeight: nightLightRow.implicitHeight + 22
+                radius: 16
+                color: root.panelColor
+                border.width: 1
+                border.color: root.panelBorder
+                opacity: Hyprsunset.available ? 1 : 0.65
+
+                RowLayout {
+                    id: nightLightRow
+                    anchors {
+                        fill: parent
+                        margins: 12
+                    }
+                    spacing: 10
+
+                    MaterialSymbol {
+                        text: Config.options.light.night.automatic ? "night_sight_auto" : "bedtime"
+                        iconSize: 18
+                        color: Hyprsunset.available && Hyprsunset.temperatureActive
+                            ? Appearance.colors.colPrimary
+                            : Appearance.colors.colSubtext
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: Translation.tr("Night light")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.Medium
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: !Hyprsunset.available
+                                ? Translation.tr("Unavailable: hyprsunset is not running in this session")
+                                : (Hyprsunset.temperatureActive ? Translation.tr("On") : Translation.tr("Off"))
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colSubtext
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    CentreSwitch {
+                        visible: Hyprsunset.available
+                        checked: Hyprsunset.temperatureActive
+                        onSwitched: Hyprsunset.toggleTemperature()
+                    }
+                }
+            }
+
             Rectangle { // Keep awake
                 Layout.fillWidth: true
                 implicitHeight: keepAwakeColumn.implicitHeight + 22
