@@ -7,8 +7,36 @@ import qs.modules.common.functions
 import qs.services
 
 SgPage {
+    id: root
     title: "Appearance"
     subtitle: "Mode, palette, transparency and typography"
+
+    readonly property string customPaletteColor: {
+        const value = String(Config.options.appearance.palette.accentColor ?? "").trim();
+        if (!/^#?[A-Fa-f0-9]{6}$/.test(value)) return "";
+        return value.startsWith("#") ? value : `#${value}`;
+    }
+
+    function applyCustomColor(text) {
+        let value = text.trim();
+        if (value === "") return root.clearCustomColor();
+        if (!value.startsWith("#")) value = `#${value}`;
+        if (!/^#[A-Fa-f0-9]{6}$/.test(value)) {
+            colorField.text = root.customPaletteColor;
+            return;
+        }
+        colorField.text = value;
+        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color", value]);
+    }
+
+    function pickCustomColor() {
+        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color"]);
+    }
+
+    function clearCustomColor() {
+        colorField.text = "";
+        Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--noswitch", "--color", "clear"]);
+    }
 
     SgCard {
         title: "Corners"
@@ -36,7 +64,9 @@ SgPage {
 
         SgRow {
             label: "Shell theme"
-            description: "Regenerates the palette from the current wallpaper"
+            description: root.customPaletteColor !== ""
+                ? "Regenerates the palette from your chosen colour"
+                : "Regenerates the palette from the current wallpaper"
 
             SgSegmented {
                 implicitWidth: 190
@@ -51,7 +81,7 @@ SgPage {
 
         SgRow {
             label: "Palette"
-            description: "How colours are extracted from the wallpaper"
+            description: "How the palette is built from the source colour"
 
             SgSegmented {
                 currentValue: Config.options.appearance.palette.type
@@ -66,6 +96,61 @@ SgPage {
                 onSelected: value => {
                     Config.options.appearance.palette.type = value;
                     Quickshell.execDetached(["bash", "-c", `${Directories.wallpaperSwitchScriptPath} --noswitch`]);
+                }
+            }
+        }
+
+        SgRow {
+            label: "Custom colour"
+            description: "Use any colour as the source instead of the wallpaper"
+
+            RowLayout {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 8
+
+                Rectangle {
+                    implicitWidth: 24
+                    implicitHeight: 24
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: 6
+                    color: root.customPaletteColor !== "" ? root.customPaletteColor : "transparent"
+                    border.width: 1
+                    border.color: ColorUtils.applyAlpha(Appearance.colors.colOnLayer0, 0.22)
+
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        visible: root.customPaletteColor === ""
+                        text: "wallpaper"
+                        iconSize: 15
+                        color: Appearance.colors.colSubtext
+                    }
+                }
+
+                SgField {
+                    id: colorField
+                    fieldWidth: 96
+                    placeholderText: "#RRGGBB"
+                    text: root.customPaletteColor
+                    onCommitted: text => root.applyCustomColor(text)
+
+                    Binding {
+                        target: colorField
+                        property: "text"
+                        value: root.customPaletteColor
+                        when: !colorField.activeFocus
+                    }
+                }
+
+                SgButton {
+                    icon: "colorize"
+                    label: "Pick"
+                    onActivated: root.pickCustomColor()
+                }
+
+                SgButton {
+                    visible: root.customPaletteColor !== ""
+                    label: "Wallpaper"
+                    onActivated: root.clearCustomColor()
                 }
             }
         }
