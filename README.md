@@ -118,11 +118,17 @@ tables above. `scripts/install.sh` never runs a package manager;
 
 ## Install
 
-These are the same steps for every machine. Run them in order.
+On Arch Linux, this one line clones the repository to `~/corvantium` and runs
+the installer:
+
+    git clone https://github.com/rvnrootx/corvantium.git ~/corvantium && ~/corvantium/scripts/bootstrap.sh
+
+The installer shows the package list, asks once for the packages and the
+files, and offers the login step. The steps below do the same install in parts.
 
 ### 1. Get the files
 
-    git clone <repository-url> corvantium
+    git clone https://github.com/rvnrootx/corvantium.git corvantium
     cd corvantium
 
 ### 2. Install the packages, fonts and files
@@ -186,7 +192,7 @@ sets the same options.
 Install the packages from the tables above with your own package manager, then
 run the file installer. It is a dry run by default:
 
-    git clone <repository-url> corvantium
+    git clone https://github.com/rvnrootx/corvantium.git corvantium
     cd corvantium
     ./scripts/install.sh              # dry run: lists every destination
     ./scripts/install.sh --install    # asks once, then writes the files
